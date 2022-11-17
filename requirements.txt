@@ -1,0 +1,15 @@
+flask
+flask_sqlalchemy
+flask_migrate
+flask_login
+flask_mail
+flask_bootstrap4
+flask_moment
+flask_wtf
+wtforms
+email_validator
+pyjwt
+python-dotenv
+pandas
+openpyxl
+porems

@@ -1,0 +1,2 @@
+FLASK_APP=poremsapp.py
+FLASK_DEBUG=1
