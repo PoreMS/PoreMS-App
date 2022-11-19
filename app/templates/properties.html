@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import 'bootstrap/wtf.html' as wtf %}
+
+{% block app_content %}
+<style type="text/css">
+
+table {
+  text-align: right;
+}
+
+td:first-child { text-align: left; }
+th:first-child { text-align: left; }
+</style>
+
+<h1>PoreMS - Props</h1>
+
+<div class=" col-md-8" style="padding: 0;">
+  {{ table|safe }}
+</div>
+
+<div class="row">
+  <div class="col-md-6">
+    {{ wtf.quick_form(form) }}
+  </div>
+</div>
+{% endblock %}
