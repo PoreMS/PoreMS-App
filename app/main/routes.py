@@ -48,32 +48,52 @@ def porems():
     form = PoreMSForm()
 
     form.structure.choices = [(0, "α-Christobalite"), (1, "β-Christobalite")]
-    form.structure.data = 1
     form.direction.choices = [(0, "x"), (1, "y"), (2, "z")]
-    form.direction.data = 2
     form.volume.choices = [(0, "Cylindrical Pore"), (1, "Slit Pore")]#, (2, "Capsule Pore")]
-    form.volume.data = 0
 
     if form.validate_on_submit():
         if form.submit.data:
-            if form.volume.data==0:
-                system = pms.PoreCylinder
-            elif form.volume.data==1:
-                system = pms.PoreSlit
-            elif form.volume.data==2:
-                system = pms.PoreCapsule
+            # Process properties
             size = [form.dim_x.data, form.dim_y.data, form.dim_z.data]
-            diam = form.diameter.data
+            direction = ["x", "y", "z"][form.direction.data]
             res = form.reservoir.data if form.reservoir.data else 0
             hydro = [form.hydro_in.data if form.hydro_in.data else 0, form.hydro_ex.data if form.hydro_ex.data else 0]
-            pore = system(size, diam, res, hydro)
+            diam = form.diameter.data
 
+            # Initialize
+            pore = pms.PoreKit()
 
-            # tms = pms.gen.tms()
-            # pore.attach(mol=tms, mount=0, axis=[1, 2], amount=0.3, site_type="ex", inp="molar")
+            # Create structure
+            if form.structure.data==0:
+                structure = pms.AlphaCristobalit()
+            if form.structure.data==1:
+                structure = pms.BetaCristobalit()
+            pore.structure(structure.generate(size, direction))
+            pore.build()
+
+            # Create exterior
+            if res:
+                pore.exterior(res, hydro=hydro[1])
+
+            # Add shape
+            if form.volume.data==0:
+                system = pore.shape_cylinder(diam)
+            elif form.volume.data==1:
+                system = pore.shape_slit(diam)
+            pore.add_shape(system, hydro=hydro[0])
+
+            # Process pore
+            pore.prepare()
+
+            # Attachement TODO
+            # pore.attach(pms.gen.tms(), 0, [0, 1], 100, "in")
+            # pore.attach(pms.gen.tms(), 0, [0, 1], 20, "ex")
+
+            # Finalization
             pore.finalize()
             pore.store("temp/pore/")
 
+            # Properties
             df = pore.table()
             df = df.reset_index(drop=False)
             df.columns = ["Property", *df.columns[1:]]

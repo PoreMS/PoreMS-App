@@ -10,8 +10,9 @@
 
     <label for="structure" class="form-label">Crystal Structure</label>
     <div class="mb-4">
-      <div class="mb-2">
+      <div class="input-group mb-2">
         {{ form.structure(class="form-control") }}
+        {{ form.direction(class="form-control text-right") }}<span class="input-group-text">Direction</span>
       </div>
       <div class="input-group">
         <span class="input-group-text">Dimensions</span>
@@ -25,7 +26,6 @@
     <div class="mb-4 input-group">
       <div class="input-group mb-2">
         {{ form.volume(class="form-control") }}
-        {{ form.direction(class="form-control text-right") }}<span class="input-group-text">Direction</span>
       </div>
       <div class="input-group">
         {{ form.diameter(class="form-control text-right", placeholder="Diameter", required="required") }}<span class="input-group-text">nm</span>
@@ -41,9 +41,10 @@
       </div>
     </div>
 
-    {{ form.submit(class="btn btn-primary", type="submit") }}
+    {{ form.submit(class="btn btn-primary btn-sm btn-block", type="submit") }}
 
   </form>
+
 </div>
 
 <!-- {{ form.errors }} -->

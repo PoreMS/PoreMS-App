@@ -12,4 +12,4 @@ pyjwt
 python-dotenv
 pandas
 openpyxl
-porems
+porems>=0.3.0
