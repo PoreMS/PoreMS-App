@@ -28,6 +28,8 @@ pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
+> The entry point is `main.py` in the project root. Use exactly `main:app` — not `app:app` or `app.main:app`.
+
 The app is then available at [http://localhost:8000](http://localhost:8000).
 
 `--reload` watches for file changes and restarts automatically — no need to restart manually while editing `main.py`.
