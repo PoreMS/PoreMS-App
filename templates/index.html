@@ -436,6 +436,51 @@ input::placeholder { color: var(--muted); }
 
 .step-section { display: none; }
 .step-section.active { display: block; }
+
+/* ── Mobile ───────────────────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  header { padding: 0 16px; height: 48px; gap: 8px; }
+  header img { height: 26px; }
+  header h1 { font-size: 15px; }
+  header span { display: none; }
+
+  main { padding: 20px 14px 60px; }
+
+  .steps { margin-bottom: 28px; }
+  .step-label { display: none; }
+  .step-dot { width: 26px; height: 26px; font-size: 11px; }
+  .step-item:not(:last-child)::after { top: 13px; left: calc(50% + 16px); width: calc(100% - 32px); }
+
+  .card { padding: 16px; }
+
+  .sel-grid-4 { grid-template-columns: 1fr 1fr; }
+
+  .sel-card { padding: 12px 8px; }
+  .sel-card svg { width: 44px; height: 44px; }
+
+  .input-row { flex-wrap: wrap; }
+  .input-row .field { min-width: calc(50% - 6px); }
+  .input-unit { display: none; }
+
+  .att-grid { grid-template-columns: 1fr 1fr; }
+
+  .nav-row { flex-direction: column-reverse; gap: 10px; }
+  .nav-row .btn { width: 100%; justify-content: center; }
+  .nav-row .right { width: 100%; display: flex; gap: 8px; }
+  .nav-row .right .btn { flex: 1; }
+
+  .summary-grid { grid-template-columns: 1fr; }
+
+  /* Editor panel stacks vertically on mobile */
+  #editor-panel { width: 100vw; }
+  .editor-body { flex-direction: column; }
+  .editor-left { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: 55vh; overflow-y: auto; }
+  .editor-right { min-height: 240px; }
+  .editor-footer { flex-wrap: wrap; gap: 8px; }
+  .editor-footer-right { flex: 1; justify-content: flex-end; }
+
+  .atom-table-wrap { max-height: none; }
+}
 </style>
 </head>
 
