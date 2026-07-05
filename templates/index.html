@@ -26,10 +26,11 @@
   --blue-dim:   rgba(25,118,210,0.15);
 }
 .btn-primary { --bs-btn-bg: #1976D2; --bs-btn-border-color: #1976D2; --bs-btn-hover-bg: #1565C0; --bs-btn-hover-border-color: #1565C0; --bs-btn-active-bg: #0D47A1; }
-input[type=number],input[type=text],select,.form-control,.form-select { background-color: #0f1623 !important; border-color: #1e2d47 !important; color: #cdd9e8 !important; }
+html, body { overflow-x: hidden; }
+input[type=number],input[type=text],select,.form-control,.form-select { background-color: #0f1623 !important; border-color: #1e2d47 !important; color: #cdd9e8 !important; min-width: 0; }
 input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: #90CAF9 !important; box-shadow: none !important; }
 .input-group-text { background: #141e2e; border-color: #1e2d47; color: #637a96; font-size: 12px; }
-.card { --bs-card-border-color: #1e2d47; }
+.card { --bs-card-border-color: #1e2d47; overflow: hidden; }
 
 /* ── Header ───────────────────────────────────────────────────────────────── */
 .app-header {
@@ -183,7 +184,7 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
   </div>
 </div>
 
-<main class="container-lg py-3 py-md-4">
+<main class="container py-3 py-md-4 px-2 px-sm-3">
 
   <!-- Step indicator -->
   <div class="steps mb-4">
@@ -209,9 +210,9 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
   <div class="step-section active" id="step-1">
 
     <div class="card mb-3">
-      <div class="card-body">
+      <div class="card-body p-2 p-sm-3">
         <div class="sec-title">Crystal Structure</div>
-        <div class="row g-3" id="structure-grid">
+        <div class="row g-2" id="structure-grid">
           <div class="col-6">
             <div class="sel-card selected" data-val="alpha">
               <svg width="56" height="56" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -259,36 +260,27 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
     </div>
 
     <div class="card mb-3">
-      <div class="card-body">
-        <div class="sec-title">Unit Cell Dimensions</div>
+      <div class="card-body p-2 p-sm-3">
+        <div class="sec-title">Unit Cell Dimensions (nm)</div>
         <div class="row g-2">
           <div class="col-4">
             <label class="form-label small text-secondary mb-1">X</label>
-            <div class="input-group input-group-sm">
-              <input type="number" class="form-control" id="dim-x" value="4" step="0.5" min="1">
-              <span class="input-group-text">nm</span>
-            </div>
+            <input type="number" class="form-control form-control-sm" id="dim-x" value="4" step="0.5" min="1">
           </div>
           <div class="col-4">
             <label class="form-label small text-secondary mb-1">Y</label>
-            <div class="input-group input-group-sm">
-              <input type="number" class="form-control" id="dim-y" value="4" step="0.5" min="1">
-              <span class="input-group-text">nm</span>
-            </div>
+            <input type="number" class="form-control form-control-sm" id="dim-y" value="4" step="0.5" min="1">
           </div>
           <div class="col-4">
             <label class="form-label small text-secondary mb-1">Z</label>
-            <div class="input-group input-group-sm">
-              <input type="number" class="form-control" id="dim-z" value="4" step="0.5" min="1">
-              <span class="input-group-text">nm</span>
-            </div>
+            <input type="number" class="form-control form-control-sm" id="dim-z" value="4" step="0.5" min="1">
           </div>
         </div>
       </div>
     </div>
 
     <div class="card mb-3">
-      <div class="card-body">
+      <div class="card-body p-2 p-sm-3">
         <div class="sec-title">Channel Direction</div>
         <div class="seg-control" id="direction-ctrl">
           <button class="seg-btn" data-val="x">x</button>
@@ -313,11 +305,11 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
   <div class="step-section" id="step-2">
 
     <div class="card mb-3">
-      <div class="card-body">
+      <div class="card-body p-2 p-sm-3">
         <div class="sec-title">Pore Shape</div>
-        <div class="row g-2" id="shape-grid">
+        <div class="row g-2 row-cols-2 row-cols-md-4" id="shape-grid">
 
-          <div class="col-6 col-md-3">
+          <div class="col">
             <div class="sel-card selected" data-val="cylinder">
               <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
                 <ellipse cx="40" cy="18" rx="28" ry="7"/><line x1="12" y1="18" x2="12" y2="62"/><line x1="68" y1="18" x2="68" y2="62"/><ellipse cx="40" cy="62" rx="28" ry="7"/>
@@ -332,7 +324,7 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
             </div>
           </div>
 
-          <div class="col-6 col-md-3">
+          <div class="col">
             <div class="sel-card" data-val="slit">
               <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
                 <rect x="6" y="6" width="68" height="24" rx="3"/><rect x="6" y="50" width="68" height="24" rx="3"/>
@@ -347,7 +339,7 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
             </div>
           </div>
 
-          <div class="col-6 col-md-3">
+          <div class="col">
             <div class="sel-card" data-val="sphere">
               <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
                 <rect x="5" y="5" width="70" height="70" rx="5"/>
@@ -363,7 +355,7 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
             </div>
           </div>
 
-          <div class="col-6 col-md-3">
+          <div class="col">
             <div class="sel-card" data-val="cone">
               <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
                 <rect x="5" y="5" width="70" height="70" rx="5"/>
@@ -393,7 +385,7 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
     </div>
 
     <div class="card mb-3">
-      <div class="card-body">
+      <div class="card-body p-2 p-sm-3">
         <div class="sec-title">Reservoir</div>
         <div class="input-group input-group-sm" style="max-width:240px">
           <input type="number" class="form-control" id="reservoir" value="0" step="0.5" min="0" placeholder="0 = no reservoir">
@@ -403,22 +395,16 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
     </div>
 
     <div class="card mb-3">
-      <div class="card-body">
-        <div class="sec-title">Hydroxylation</div>
+      <div class="card-body p-2 p-sm-3">
+        <div class="sec-title">Hydroxylation (μmol/m²)</div>
         <div class="row g-2">
           <div class="col-6">
-            <label class="form-label small text-secondary mb-1">Interior surface</label>
-            <div class="input-group input-group-sm">
-              <input type="number" class="form-control" id="hydro-in" value="0" step="0.5" min="0">
-              <span class="input-group-text">μmol/m²</span>
-            </div>
+            <label class="form-label small text-secondary mb-1">Interior</label>
+            <input type="number" class="form-control form-control-sm" id="hydro-in" value="0" step="0.5" min="0">
           </div>
           <div class="col-6">
-            <label class="form-label small text-secondary mb-1">Exterior surface</label>
-            <div class="input-group input-group-sm">
-              <input type="number" class="form-control" id="hydro-ex" value="0" step="0.5" min="0">
-              <span class="input-group-text">μmol/m²</span>
-            </div>
+            <label class="form-label small text-secondary mb-1">Exterior</label>
+            <input type="number" class="form-control form-control-sm" id="hydro-ex" value="0" step="0.5" min="0">
           </div>
         </div>
       </div>
@@ -442,7 +428,7 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
   <div class="step-section" id="step-3">
 
     <div class="card mb-3">
-      <div class="card-body">
+      <div class="card-body p-2 p-sm-3">
         <div class="sec-title">Surface Molecules</div>
         <div id="attachment-list" class="d-flex flex-column gap-2"></div>
         <div id="attachment-empty" class="empty-state">
@@ -476,14 +462,14 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
   <div class="step-section" id="step-4">
 
     <div class="card mb-3">
-      <div class="card-body">
+      <div class="card-body p-2 p-sm-3">
         <div class="sec-title">Configuration Summary</div>
         <div class="summary-grid" id="summary-grid"></div>
       </div>
     </div>
 
     <div class="card mb-3">
-      <div class="card-body">
+      <div class="card-body p-2 p-sm-3">
         <div id="gen-idle">
           <p class="text-secondary small mb-3">All parameters are set. Click Generate to build the pore structure.</p>
           <button class="btn btn-primary d-inline-flex align-items-center gap-2" id="gen-btn" onclick="startGenerate()">
