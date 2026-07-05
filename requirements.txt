@@ -1,15 +1,3 @@
-flask
-flask_sqlalchemy
-flask_migrate
-flask_login
-flask_mail
-flask_bootstrap4
-flask_moment
-flask_wtf
-wtforms
-email_validator
-pyjwt
-python-dotenv
+fastapi[standard]>=0.115
+porems @ git+https://github.com/PoreMS/PoreMS.git@optimization
 pandas
-openpyxl
-porems>=0.3.0

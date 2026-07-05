@@ -1,0 +1,261 @@
+import math
+import uuid
+from pathlib import Path
+from typing import Optional
+from zipfile import ZipFile
+
+import pandas as pd
+import porems as pms
+from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
+from starlette.requests import Request
+
+app = FastAPI(title="PoreMS App")
+app.mount("/static", StaticFiles(directory="static"), name="static")
+templates = Jinja2Templates(directory="templates")
+
+JOBS: dict[str, dict] = {}
+TEMP_DIR = Path("temp")
+TEMP_DIR.mkdir(exist_ok=True)
+
+
+# ── Data models ───────────────────────────────────────────────────────────────
+
+class AtomDef(BaseModel):
+    type: str
+    bond_to: Optional[int] = None
+    pos: Optional[list[float]] = None
+    r: Optional[float] = None
+    theta: Optional[float] = None
+    phi: Optional[float] = None
+
+
+class AttachmentDef(BaseModel):
+    mol_type: str = "tms"
+    length: int = 4
+    pos_k: int = 2
+    atoms: list[AtomDef] = []
+    mount: int = 0
+    axis: list[int] = [0, 1]
+    amount: float = 100
+    inp: str = "num"
+    surface: str = "in"
+
+
+class GenerateRequest(BaseModel):
+    structure: str = "alpha"
+    dims: list[float] = [4.0, 4.0, 4.0]
+    direction: str = "z"
+    shape: str = "cylinder"
+    diameter: float = 2.0
+    diameter_2: float = 1.0
+    reservoir: float = 0.0
+    hydro_in: float = 0.0
+    hydro_ex: float = 0.0
+    attachments: list[AttachmentDef] = []
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+_COV_RADII = {
+    "H": 0.031, "C": 0.077, "N": 0.075, "O": 0.073,
+    "F": 0.071, "Si": 0.111, "P": 0.106, "S": 0.102,
+    "Cl": 0.099, "Br": 0.114,
+}
+
+
+def _atoms_and_bonds(mol: pms.Molecule, known_bonds: list | None = None) -> dict:
+    n = mol.get_num()
+    atoms = []
+    for i in range(n):
+        p = mol.pos(i)
+        atoms.append({
+            "type": mol.get_atom_type(i),
+            "pos": [round(float(v) * 10, 4) for v in p],
+        })
+
+    if known_bonds is not None:
+        bonds = known_bonds
+    else:
+        bonds = []
+        positions = [mol.pos(i) for i in range(n)]
+        types = [mol.get_atom_type(i) for i in range(n)]
+        for i in range(n):
+            for j in range(i + 1, n):
+                ri = _COV_RADII.get(types[i], 0.09)
+                rj = _COV_RADII.get(types[j], 0.09)
+                dx = float(positions[i][0] - positions[j][0])
+                dy = float(positions[i][1] - positions[j][1])
+                dz = float(positions[i][2] - positions[j][2])
+                d = math.sqrt(dx * dx + dy * dy + dz * dz)
+                if d < (ri + rj) * 1.5:
+                    bonds.append([i, j])
+
+    return {"atoms": atoms, "bonds": bonds}
+
+
+def _build_molecule(a: AttachmentDef) -> pms.Molecule:
+    t = a.mol_type
+    if t == "tms":
+        return pms.gen.tms()
+    if t == "silanol":
+        return pms.gen.silanol()
+    if t == "alkane":
+        return pms.gen.alkane(a.length)
+    if t == "alcohol":
+        return pms.gen.alcohol(a.length)
+    if t == "ketone":
+        return pms.gen.ketone(a.length, a.pos_k)
+    if t == "custom":
+        mol = pms.Molecule("custom", "cst")
+        for atom in a.atoms:
+            if atom.bond_to is None:
+                mol.add(atom.type, atom.pos or [0.0, 0.0, 0.0])
+            else:
+                mol.add(atom.type, atom.bond_to, r=atom.r, theta=atom.theta, phi=atom.phi)
+        return mol
+    raise ValueError(f"Unknown mol_type: {t}")
+
+
+def _run_generation(job_id: str, req: GenerateRequest) -> None:
+    job = JOBS[job_id]
+    job_dir = TEMP_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    pore_dir = job_dir / "pore"
+    pore_dir.mkdir(exist_ok=True)
+
+    try:
+        job["status"] = "running"
+        job["progress"] = 5
+
+        pore = pms.PoreKit()
+
+        structure = pms.AlphaCristobalit() if req.structure == "alpha" else pms.BetaCristobalit()
+        pore.structure(structure.generate(req.dims, req.direction))
+        job["progress"] = 20
+
+        pore.build()
+        job["progress"] = 35
+
+        if req.reservoir > 0:
+            pore.exterior(req.reservoir, hydro=req.hydro_ex)
+        job["progress"] = 45
+
+        if req.shape == "cylinder":
+            system = pore.shape_cylinder(req.diameter)
+        elif req.shape == "slit":
+            system = pore.shape_slit(req.diameter)
+        elif req.shape == "sphere":
+            system = pore.shape_sphere(req.diameter)
+        elif req.shape == "cone":
+            system = pore.shape_cone(req.diameter, req.diameter_2)
+        else:
+            raise ValueError(f"Unknown shape: {req.shape}")
+
+        pore.add_shape(system, hydro=req.hydro_in)
+        job["progress"] = 55
+
+        pore.prepare()
+        job["progress"] = 65
+
+        for att in req.attachments:
+            mol = _build_molecule(att)
+            pore.attach(mol, att.mount, att.axis, att.amount, att.surface, inp=att.inp)
+        job["progress"] = 80
+
+        pore.finalize()
+        job["progress"] = 88
+
+        pore.store(str(pore_dir) + "/")
+        job["progress"] = 93
+
+        df = pore.table()
+        df = df.reset_index(drop=False)
+        df.columns = ["Property", *df.columns[1:]]
+        df.to_csv(str(pore_dir / "table.csv"), index=False)
+
+        zip_path = job_dir / "pore.zip"
+        with ZipFile(str(zip_path), "w") as zf:
+            for fp in pore_dir.iterdir():
+                zf.write(str(fp), fp.name)
+
+        job["progress"] = 100
+        job["status"] = "done"
+        job["table"] = df.to_dict(orient="records")
+        job["zip"] = str(zip_path)
+
+    except Exception as exc:
+        job["status"] = "error"
+        job["error"] = str(exc)
+
+
+# ── Routes ────────────────────────────────────────────────────────────────────
+
+@app.get("/")
+async def index(request: Request):
+    return templates.TemplateResponse("index.html", {"request": request})
+
+
+@app.post("/api/molecule/preview")
+async def molecule_preview(atoms: list[AtomDef]):
+    try:
+        mol = pms.Molecule("preview", "prv")
+        bonds = []
+        for i, atom in enumerate(atoms):
+            if atom.bond_to is None:
+                mol.add(atom.type, atom.pos or [0.0, 0.0, 0.0])
+            else:
+                mol.add(atom.type, atom.bond_to, r=atom.r, theta=atom.theta, phi=atom.phi)
+                bonds.append([atom.bond_to, i])
+        return _atoms_and_bonds(mol, known_bonds=bonds)
+    except Exception as exc:
+        raise HTTPException(422, detail=str(exc))
+
+
+@app.get("/api/molecule/template")
+async def molecule_template(name: str, length: int = 4, pos: int = 2):
+    try:
+        if name == "tms":
+            mol = pms.gen.tms()
+        elif name == "silanol":
+            mol = pms.gen.silanol()
+        elif name == "alkane":
+            mol = pms.gen.alkane(length)
+        elif name == "alcohol":
+            mol = pms.gen.alcohol(length)
+        elif name == "ketone":
+            mol = pms.gen.ketone(length, pos)
+        else:
+            raise HTTPException(400, f"Unknown template: {name}")
+        return _atoms_and_bonds(mol)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(422, detail=str(exc))
+
+
+@app.post("/api/generate")
+async def generate(req: GenerateRequest, bg: BackgroundTasks):
+    job_id = uuid.uuid4().hex
+    JOBS[job_id] = {"status": "queued", "progress": 0}
+    bg.add_task(_run_generation, job_id, req)
+    return {"job_id": job_id}
+
+
+@app.get("/api/jobs/{job_id}")
+async def job_status(job_id: str):
+    job = JOBS.get(job_id)
+    if not job:
+        raise HTTPException(404, "Job not found")
+    return job
+
+
+@app.get("/api/download/{job_id}")
+async def download(job_id: str):
+    job = JOBS.get(job_id)
+    if not job or job.get("status") != "done":
+        raise HTTPException(404, "Not ready")
+    return FileResponse(job["zip"], filename="pore.zip", media_type="application/zip")

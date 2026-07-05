@@ -6,3 +6,4 @@ venv
 messages.pot
 app.db
 temp
+.claude
