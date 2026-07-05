@@ -131,82 +131,74 @@ function renderAttachments() {
   empty.classList.add('hidden');
 
   list.innerHTML = S.attachments.map(att => `
-    <div class="attachment-card" id="att-card-${att.id}">
-      <div class="att-header">
-        <span class="att-title">Attachment #${att.id}</span>
-        <div style="display:flex;gap:6px">
-          <button class="btn btn-ghost btn-sm" onclick="openEditorFor(${att.id})" title="Edit molecule">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+    <div class="att-card" id="att-card-${att.id}">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="fw-semibold small" style="color:#90CAF9">Attachment #${att.id}</span>
+        <div class="d-flex gap-2">
+          <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onclick="openEditorFor(${att.id})">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             Edit
           </button>
-          <button class="btn btn-danger btn-sm" onclick="removeAttachment(${att.id})">Remove</button>
+          <button class="btn btn-outline-danger btn-sm" onclick="removeAttachment(${att.id})">Remove</button>
         </div>
       </div>
-      <div class="att-grid">
-        <div class="field">
-          <label>Molecule type</label>
-          <select onchange="updateAtt(${att.id},'mol_type',this.value)">
+      <div class="row g-2 mb-2">
+        <div class="col-12 col-sm-4">
+          <label class="form-label small text-secondary mb-1">Molecule</label>
+          <select class="form-select form-select-sm" onchange="updateAtt(${att.id},'mol_type',this.value)">
             ${['tms','silanol','alkane','alcohol','ketone','custom'].map(t =>
-              `<option value="${t}" ${att.mol_type === t ? 'selected' : ''}>${t.charAt(0).toUpperCase()+t.slice(1)}</option>`
+              `<option value="${t}" ${att.mol_type===t?'selected':''}>${t.charAt(0).toUpperCase()+t.slice(1)}</option>`
             ).join('')}
           </select>
         </div>
         ${['alkane','alcohol','ketone'].includes(att.mol_type) ? `
-        <div class="field">
-          <label>Length (n)</label>
-          <input type="number" value="${att.length}" min="1" max="20"
-            onchange="updateAtt(${att.id},'length',+this.value)">
-        </div>` : `<div></div>`}
-        ${att.mol_type === 'ketone' ? `
-        <div class="field">
-          <label>Keto position</label>
-          <input type="number" value="${att.pos_k}" min="1" max="${att.length-1}"
-            onchange="updateAtt(${att.id},'pos_k',+this.value)">
-        </div>` : `<div></div>`}
+        <div class="col-6 col-sm-4">
+          <label class="form-label small text-secondary mb-1">Length (n)</label>
+          <input type="number" class="form-control form-control-sm" value="${att.length}" min="1" max="20" onchange="updateAtt(${att.id},'length',+this.value)">
+        </div>` : ''}
+        ${att.mol_type==='ketone' ? `
+        <div class="col-6 col-sm-4">
+          <label class="form-label small text-secondary mb-1">Keto pos</label>
+          <input type="number" class="form-control form-control-sm" value="${att.pos_k}" min="1" max="${att.length-1}" onchange="updateAtt(${att.id},'pos_k',+this.value)">
+        </div>` : ''}
       </div>
-      <div class="att-grid mt2">
-        <div class="field">
-          <label>Amount</label>
-          <input type="number" value="${att.amount}" min="0" step="10"
-            onchange="updateAtt(${att.id},'amount',+this.value)">
+      <div class="row g-2 mb-2">
+        <div class="col-6 col-sm-4">
+          <label class="form-label small text-secondary mb-1">Amount</label>
+          <input type="number" class="form-control form-control-sm" value="${att.amount}" min="0" step="10" onchange="updateAtt(${att.id},'amount',+this.value)">
         </div>
-        <div class="field">
-          <label>Input unit</label>
-          <select onchange="updateAtt(${att.id},'inp',this.value)">
-            <option value="num"    ${att.inp==='num'    ?'selected':''}>Count (num)</option>
-            <option value="molar"  ${att.inp==='molar'  ?'selected':''}>Molar (mmol/g)</option>
-            <option value="percent"${att.inp==='percent'?'selected':''}>Percent (%)</option>
+        <div class="col-6 col-sm-4">
+          <label class="form-label small text-secondary mb-1">Unit</label>
+          <select class="form-select form-select-sm" onchange="updateAtt(${att.id},'inp',this.value)">
+            <option value="num"    ${att.inp==='num'    ?'selected':''}>Count</option>
+            <option value="molar"  ${att.inp==='molar'  ?'selected':''}>Molar</option>
+            <option value="percent"${att.inp==='percent'?'selected':''}>Percent</option>
           </select>
         </div>
-        <div class="field">
-          <label>Surface</label>
-          <select onchange="updateAtt(${att.id},'surface',this.value)">
-            <option value="in"  ${att.surface==='in'  ?'selected':''}>Interior</option>
-            <option value="ex"  ${att.surface==='ex'  ?'selected':''}>Exterior</option>
-            <option value="all" ${att.surface==='all' ?'selected':''}>All</option>
+        <div class="col-6 col-sm-4">
+          <label class="form-label small text-secondary mb-1">Surface</label>
+          <select class="form-select form-select-sm" onchange="updateAtt(${att.id},'surface',this.value)">
+            <option value="in" ${att.surface==='in' ?'selected':''}>Interior</option>
+            <option value="ex" ${att.surface==='ex' ?'selected':''}>Exterior</option>
+            <option value="all"${att.surface==='all'?'selected':''}>All</option>
           </select>
         </div>
       </div>
-      <div class="att-grid mt2">
-        <div class="field">
-          <label>Mount atom index</label>
-          <input type="number" value="${att.mount}" min="0"
-            onchange="updateAtt(${att.id},'mount',+this.value)">
+      <div class="row g-2">
+        <div class="col-4">
+          <label class="form-label small text-secondary mb-1">Mount</label>
+          <input type="number" class="form-control form-control-sm" value="${att.mount}" min="0" onchange="updateAtt(${att.id},'mount',+this.value)">
         </div>
-        <div class="field">
-          <label>Axis atom 1</label>
-          <input type="number" value="${att.axis[0]}" min="0"
-            onchange="updateAttAxis(${att.id},0,+this.value)">
+        <div class="col-4">
+          <label class="form-label small text-secondary mb-1">Axis 1</label>
+          <input type="number" class="form-control form-control-sm" value="${att.axis[0]}" min="0" onchange="updateAttAxis(${att.id},0,+this.value)">
         </div>
-        <div class="field">
-          <label>Axis atom 2</label>
-          <input type="number" value="${att.axis[1]}" min="0"
-            onchange="updateAttAxis(${att.id},1,+this.value)">
+        <div class="col-4">
+          <label class="form-label small text-secondary mb-1">Axis 2</label>
+          <input type="number" class="form-control form-control-sm" value="${att.axis[1]}" min="0" onchange="updateAttAxis(${att.id},1,+this.value)">
         </div>
       </div>
-      ${att.mol_type === 'custom' && att.atoms.length > 0
-        ? `<div style="margin-top:8px;font-size:11px;color:var(--muted)">${att.atoms.length} atoms defined</div>`
-        : ''}
+      ${att.mol_type==='custom'&&att.atoms.length>0?`<div class="mt-2 small text-secondary">${att.atoms.length} atoms defined</div>`:''}
     </div>
   `).join('');
 }
@@ -366,7 +358,7 @@ function showResults(job) {
       `<tr>${cols.map(c => `<td>${r[c] !== null && r[c] !== undefined ? r[c] : '—'}</td>`).join('')}</tr>`
     ).join('');
     document.getElementById('results-table-wrap').innerHTML =
-      `<table class="results-table"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+      `<table class="table table-sm table-dark table-hover tbl-results mb-0"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
   }
 
   document.getElementById('download-btn').href = `/api/download/${S.jobId}`;
@@ -387,6 +379,13 @@ function showGenError(msg) {
 
 let editorAttId = null;
 let three = null;
+let pendingPreview = false;
+
+// Init Three.js after offcanvas slide-in animation completes
+document.getElementById('editor-panel').addEventListener('shown.bs.offcanvas', () => {
+  initThreeIfNeeded();
+  if (pendingPreview) { pendingPreview = false; previewMolecule(); }
+});
 
 function openEditor(att) {
   editorAttId = att.id;
@@ -408,13 +407,8 @@ function openEditor(att) {
   });
   syncPresetParamsUI(att.mol_type, att.length, att.pos_k);
 
-  document.getElementById('editor-overlay').classList.add('open');
-  document.getElementById('editor-panel').classList.add('open');
-
-  initThreeIfNeeded();
-
-  // Auto-preview
-  setTimeout(() => previewMolecule(), 100);
+  pendingPreview = true;
+  bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('editor-panel')).show();
 }
 
 function defaultAtoms(mol_type) {
@@ -425,8 +419,7 @@ function defaultAtoms(mol_type) {
 }
 
 window.closeEditor = function() {
-  document.getElementById('editor-overlay').classList.remove('open');
-  document.getElementById('editor-panel').classList.remove('open');
+  bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('editor-panel')).hide();
 };
 
 window.saveEditor = function() {

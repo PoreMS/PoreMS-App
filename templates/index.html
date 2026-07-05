@@ -1,501 +1,192 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>PoreMS — Pore Generator</title>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg"/>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
 <style>
-/* ── Reset & base ─────────────────────────────────────────────────────────── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-:root {
-  --bg:        #080d18;
-  --surface:   #0f1623;
-  --card:      #141e2e;
-  --card-hi:   #19253a;
-  --border:    #1e2d47;
-  --border-hi: #2a4070;
-  --text:      #cdd9e8;
-  --muted:     #637a96;
+/* ── PoreMS brand on top of Bootstrap dark theme ─────────────────────────── */
+[data-bs-theme="dark"] {
+  --bs-primary:         #1976D2;
+  --bs-primary-rgb:     25, 118, 210;
+  --bs-body-bg:         #080d18;
+  --bs-body-color:      #cdd9e8;
+  --bs-secondary-color: #637a96;
+  --bs-border-color:    #1e2d47;
+  --bs-secondary-bg:    #0f1623;
+  --bs-tertiary-bg:     #141e2e;
+  --bs-card-bg:         #141e2e;
+  --bs-card-border-color: #1e2d47;
+  --bs-input-bg:        #0f1623;
   --blue-light: #90CAF9;
-  --blue:      #1976D2;
-  --blue-dark: #0D47A1;
-  --blue-dim:  rgba(25,118,210,0.15);
-  --blue-glow: rgba(144,202,249,0.08);
-  --success:   #4caf50;
-  --error:     #ef5350;
-  --warn:      #ffa726;
-  --radius:    8px;
-  --radius-lg: 12px;
-  --shadow:    0 2px 12px rgba(0,0,0,0.5);
-  --transition: 0.18s ease;
+  --blue:       #1976D2;
+  --blue-dark:  #0D47A1;
+  --blue-dim:   rgba(25,118,210,0.15);
 }
+.btn-primary { --bs-btn-bg: #1976D2; --bs-btn-border-color: #1976D2; --bs-btn-hover-bg: #1565C0; --bs-btn-hover-border-color: #1565C0; --bs-btn-active-bg: #0D47A1; }
+input[type=number],input[type=text],select,.form-control,.form-select { background-color: #0f1623 !important; border-color: #1e2d47 !important; color: #cdd9e8 !important; }
+input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: #90CAF9 !important; box-shadow: none !important; }
+.input-group-text { background: #141e2e; border-color: #1e2d47; color: #637a96; font-size: 12px; }
+.card { --bs-card-border-color: #1e2d47; }
 
-html, body {
-  height: 100%;
-  background: var(--bg);
-  color: var(--text);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  font-size: 14px;
-  line-height: 1.6;
+/* ── Header ───────────────────────────────────────────────────────────────── */
+.app-header {
+  position: sticky; top: 0; z-index: 1030;
+  background: #0f1623; border-bottom: 1px solid #1e2d47;
 }
+.app-header .inner { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
+.app-header h1  { font-size: 16px; font-weight: 700; color: #90CAF9; margin: 0; }
+.app-header .sub { color: #637a96; font-size: 12px; }
+@media (max-width: 400px) { .app-header .sub { display: none; } }
 
-/* ── Scrollbar ────────────────────────────────────────────────────────────── */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: var(--surface); }
-::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 3px; }
-
-/* ── Layout ───────────────────────────────────────────────────────────────── */
-#app { display: flex; flex-direction: column; min-height: 100vh; }
-
-header {
-  position: sticky; top: 0; z-index: 100;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 0 32px;
-  height: 56px;
-  display: flex; align-items: center; gap: 12px;
-}
-header svg { flex-shrink: 0; }
-header h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; color: var(--blue-light); }
-header span { color: var(--muted); font-size: 13px; }
-
-main {
-  flex: 1;
-  max-width: 860px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 32px 24px 80px;
-}
-
-/* ── Steps indicator ─────────────────────────────────────────────────────── */
-.steps {
-  display: flex; align-items: center; margin-bottom: 40px;
-}
-.step-item {
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  flex: 1; position: relative;
-}
+/* ── Step indicator ───────────────────────────────────────────────────────── */
+.steps { display: flex; align-items: center; }
+.step-item { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; position: relative; }
 .step-item:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  top: 15px; left: calc(50% + 18px);
-  width: calc(100% - 36px);
-  height: 2px;
-  background: var(--border);
-  transition: background var(--transition);
+  content: ''; position: absolute;
+  top: 13px; left: calc(50% + 16px);
+  width: calc(100% - 32px); height: 2px;
+  background: #1e2d47; transition: background .18s;
 }
 .step-item.done:not(:last-child)::after,
-.step-item.active:not(:last-child)::after { background: var(--blue); }
+.step-item.active:not(:last-child)::after { background: #1976D2; }
 .step-dot {
-  width: 30px; height: 30px; border-radius: 50%;
-  border: 2px solid var(--border);
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid #1e2d47;
   display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 600; color: var(--muted);
-  background: var(--surface);
-  transition: all var(--transition);
-  z-index: 1;
+  font-size: 11px; font-weight: 600; color: #637a96;
+  background: #0f1623; transition: all .18s; z-index: 1;
 }
-.step-item.active .step-dot {
-  border-color: var(--blue-light); color: var(--blue-light);
-  background: var(--blue-dim); box-shadow: 0 0 0 4px rgba(144,202,249,0.1);
-}
-.step-item.done .step-dot {
-  border-color: var(--blue); background: var(--blue);
-  color: white;
-}
-.step-label { font-size: 11px; color: var(--muted); font-weight: 500; }
-.step-item.active .step-label { color: var(--blue-light); }
-.step-item.done .step-label { color: var(--text); }
+.step-item.active .step-dot { border-color: #90CAF9; color: #90CAF9; background: var(--blue-dim); box-shadow: 0 0 0 3px rgba(144,202,249,.1); }
+.step-item.done  .step-dot { border-color: #1976D2; background: #1976D2; color: #fff; }
+.step-label { font-size: 10px; color: #637a96; font-weight: 500; }
+.step-item.active .step-label { color: #90CAF9; }
+.step-item.done  .step-label { color: #cdd9e8; }
+@media (max-width: 380px) { .step-label { display: none; } }
 
-/* ── Cards ────────────────────────────────────────────────────────────────── */
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 20px 24px;
-  margin-bottom: 16px;
-}
-.card-title {
-  font-size: 13px; font-weight: 600; color: var(--muted);
-  text-transform: uppercase; letter-spacing: 0.8px;
-  margin-bottom: 16px;
-}
-
-/* ── Selection grids ──────────────────────────────────────────────────────── */
-.sel-grid { display: grid; gap: 12px; }
-.sel-grid-2 { grid-template-columns: 1fr 1fr; }
-.sel-grid-4 { grid-template-columns: repeat(4, 1fr); }
-
+/* ── Selection cards ──────────────────────────────────────────────────────── */
 .sel-card {
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px 12px;
-  cursor: pointer;
-  text-align: center;
-  transition: all var(--transition);
-  background: var(--card-hi);
-  user-select: none;
+  border: 1.5px solid #1e2d47; border-radius: 8px; padding: 12px 8px;
+  cursor: pointer; text-align: center; background: #19253a;
+  user-select: none; transition: all .18s; height: 100%;
 }
-.sel-card:hover { border-color: var(--border-hi); background: #1c2840; }
-.sel-card.selected {
-  border-color: var(--blue);
-  background: var(--blue-dim);
-  box-shadow: 0 0 0 1px var(--blue-dark) inset;
-}
-.sel-card svg { color: var(--muted); transition: color var(--transition); margin-bottom: 8px; }
-.sel-card:hover svg, .sel-card.selected svg { color: var(--blue-light); }
-.sel-card-name { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
-.sel-card-sub { font-size: 11px; color: var(--muted); }
-
-/* ── Inputs ───────────────────────────────────────────────────────────────── */
-.field { display: flex; flex-direction: column; gap: 6px; }
-.field label { font-size: 12px; color: var(--muted); font-weight: 500; }
-input[type=text], input[type=number], select, textarea {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 12px;
-  color: var(--text);
-  font-size: 13px;
-  outline: none;
-  transition: border-color var(--transition);
-  width: 100%;
-}
-input:focus, select:focus, textarea:focus { border-color: var(--blue-light); }
-input::placeholder { color: var(--muted); }
-
-.input-row { display: flex; gap: 12px; align-items: flex-end; }
-.input-row .field { flex: 1; }
-.input-unit {
-  padding-bottom: 10px;
-  color: var(--muted); font-size: 12px; white-space: nowrap;
-}
+.sel-card:hover   { border-color: #2a4070; background: #1c2840; }
+.sel-card.selected { border-color: #1976D2; background: var(--blue-dim); box-shadow: inset 0 0 0 1px #0D47A1; }
+.sel-card svg       { color: #637a96; transition: color .18s; display: block; margin: 0 auto 6px; }
+.sel-card:hover svg, .sel-card.selected svg { color: #90CAF9; }
+.sel-card-name { font-size: 12px; font-weight: 600; color: #cdd9e8; }
+.sel-card-sub  { font-size: 10px; color: #637a96; }
+.shape-params { margin-top: 10px; display: none; text-align: left; }
+.sel-card.selected .shape-params { display: block; }
 
 /* ── Segmented control ────────────────────────────────────────────────────── */
-.seg-control { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-.seg-btn {
-  padding: 6px 20px; font-size: 13px; cursor: pointer; border: none;
-  background: transparent; color: var(--muted); transition: all var(--transition);
-  font-weight: 500;
-}
-.seg-btn.active { background: var(--blue); color: white; }
-.seg-btn:hover:not(.active) { background: var(--card-hi); color: var(--text); }
+.seg-control { display: inline-flex; background: #0f1623; border: 1px solid #1e2d47; border-radius: 6px; overflow: hidden; }
+.seg-btn { padding: 6px 20px; font-size: 13px; cursor: pointer; border: none; background: transparent; color: #637a96; transition: all .18s; font-weight: 500; }
+.seg-btn.active       { background: #1976D2; color: #fff; }
+.seg-btn:hover:not(.active) { background: #19253a; color: #cdd9e8; }
 
-/* ── Buttons ──────────────────────────────────────────────────────────────── */
-.btn {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 9px 20px; border-radius: 6px; font-size: 13px; font-weight: 600;
-  cursor: pointer; border: none; transition: all var(--transition);
-  text-decoration: none;
-}
-.btn-primary { background: var(--blue); color: white; }
-.btn-primary:hover { background: #1565C0; }
-.btn-primary:active { background: var(--blue-dark); }
-.btn-ghost {
-  background: transparent; color: var(--text);
-  border: 1px solid var(--border);
-}
-.btn-ghost:hover { background: var(--card-hi); border-color: var(--border-hi); }
-.btn-danger { background: transparent; color: var(--error); border: 1px solid #3d1a1a; }
-.btn-danger:hover { background: rgba(239,83,80,0.1); }
-.btn-sm { padding: 5px 12px; font-size: 12px; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+/* ── Section title ────────────────────────────────────────────────────────── */
+.sec-title { font-size: 11px; font-weight: 600; color: #637a96; text-transform: uppercase; letter-spacing: .8px; margin-bottom: 12px; }
 
-.nav-row {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-top: 24px;
+/* ── Nav row ──────────────────────────────────────────────────────────────── */
+.nav-row { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; gap: 8px; }
+.nav-row .right { display: flex; gap: 8px; }
+@media (max-width: 576px) {
+  .nav-row { flex-direction: column-reverse; }
+  .nav-row > *, .nav-row .right { width: 100%; }
+  .nav-row .btn, .nav-row .right .btn { width: 100%; justify-content: center; }
 }
-.nav-row .right { display: flex; gap: 10px; }
 
 /* ── Attachment cards ─────────────────────────────────────────────────────── */
-.attachment-list { display: flex; flex-direction: column; gap: 12px; }
-.attachment-card {
-  background: var(--card-hi);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px;
-}
-.att-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-.att-title { font-size: 13px; font-weight: 600; color: var(--blue-light); }
-.att-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-.att-grid-wide { grid-template-columns: 1fr 1fr; }
+.att-card { background: #19253a; border: 1px solid #1e2d47; border-radius: 8px; padding: 14px; }
 
-/* ── Empty state ──────────────────────────────────────────────────────────── */
-.empty-state {
-  text-align: center; padding: 48px 24px; color: var(--muted);
-  display: flex; flex-direction: column; align-items: center; gap: 16px;
-}
-.empty-state svg { opacity: 0.25; }
-.empty-state p { font-size: 13px; }
+/* ── Progress bar ─────────────────────────────────────────────────────────── */
+.progress { background: #1e2d47; border-radius: 3px; height: 6px; }
+.progress-bar { background: linear-gradient(90deg, #1976D2, #90CAF9); transition: width .4s ease; }
+.progress-bar.pulse { animation: pg-pulse 1.5s ease infinite; }
+@keyframes pg-pulse { 0%,100%{opacity:1} 50%{opacity:.55} }
 
-/* ── Progress ─────────────────────────────────────────────────────────────── */
-.progress-wrap { margin: 20px 0; }
-.progress-label {
-  display: flex; justify-content: space-between; margin-bottom: 8px;
-  font-size: 12px; color: var(--muted);
-}
-.progress-bar-track {
-  height: 6px; background: var(--border);
-  border-radius: 3px; overflow: hidden;
-}
-.progress-bar-fill {
-  height: 100%; width: 0%;
-  background: linear-gradient(90deg, var(--blue) 0%, var(--blue-light) 100%);
-  border-radius: 3px;
-  transition: width 0.4s ease;
-}
-.progress-bar-fill.pulse {
-  animation: pulse-glow 1.5s ease infinite;
-}
-@keyframes pulse-glow {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.6; }
-}
+/* ── Summary ──────────────────────────────────────────────────────────────── */
+.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 400px) { .summary-grid { grid-template-columns: 1fr; } }
+.summary-item dt { font-size: 10px; color: #637a96; text-transform: uppercase; letter-spacing: .5px; }
+.summary-item dd { font-size: 14px; font-weight: 600; color: #cdd9e8; margin: 0; }
 
 /* ── Results table ────────────────────────────────────────────────────────── */
-.results-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.results-table th {
-  text-align: left; padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px;
-}
-.results-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
-.results-table tr:last-child td { border-bottom: none; }
-.results-table tr:hover td { background: var(--blue-glow); }
+.tbl-results th { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #637a96 !important; }
 
-/* ── Status badge ─────────────────────────────────────────────────────────── */
-.badge {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 600;
-}
-.badge-queued { background: rgba(100,116,139,0.2); color: #94a3b8; }
-.badge-running { background: rgba(25,118,210,0.2); color: var(--blue-light); }
-.badge-done { background: rgba(76,175,80,0.2); color: var(--success); }
-.badge-error { background: rgba(239,83,80,0.2); color: var(--error); }
-
-/* ── Molecule editor overlay ─────────────────────────────────────────────── */
-#editor-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.6);
-  z-index: 200; opacity: 0; pointer-events: none;
-  transition: opacity 0.22s ease;
-}
-#editor-overlay.open { opacity: 1; pointer-events: all; }
-
+/* ── Molecule editor offcanvas ────────────────────────────────────────────── */
 #editor-panel {
-  position: fixed; top: 0; right: 0; bottom: 0;
-  width: min(720px, 100vw);
-  background: var(--surface);
-  border-left: 1px solid var(--border);
-  z-index: 201;
+  --bs-offcanvas-width: min(720px, 100vw);
+  --bs-offcanvas-bg: #0f1623;
+  --bs-offcanvas-border-color: #1e2d47;
   display: flex; flex-direction: column;
-  transform: translateX(100%);
-  transition: transform 0.25s cubic-bezier(0.4,0,0.2,1);
-  box-shadow: -8px 0 32px rgba(0,0,0,0.5);
 }
-#editor-panel.open { transform: translateX(0); }
-
-.editor-header {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: space-between;
-}
-.editor-header h2 { font-size: 15px; font-weight: 700; color: var(--text); }
-
-.editor-body { display: flex; flex: 1; overflow: hidden; }
-
+#editor-panel .offcanvas-body { overflow: hidden; flex: 1; display: flex; flex-direction: column; padding: 0; }
+.editor-body { display: flex; flex: 1; overflow: hidden; min-height: 0; }
 .editor-left {
   width: 340px; flex-shrink: 0;
   display: flex; flex-direction: column;
-  border-right: 1px solid var(--border);
-  overflow: hidden;
+  border-right: 1px solid #1e2d47; overflow: hidden;
 }
-.editor-presets {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-  display: flex; flex-wrap: wrap; gap: 6px;
+@media (max-width: 576px) {
+  .editor-body { flex-direction: column; }
+  .editor-left { width: 100%; border-right: none; border-bottom: 1px solid #1e2d47; max-height: 50vh; overflow-y: auto; }
 }
-.preset-btn {
-  padding: 4px 10px; font-size: 11px; font-weight: 600;
-  border: 1px solid var(--border); border-radius: 4px;
-  background: transparent; color: var(--muted); cursor: pointer;
-  transition: all var(--transition);
-}
-.preset-btn:hover { border-color: var(--blue); color: var(--blue-light); }
-.preset-btn.active { background: var(--blue-dim); border-color: var(--blue); color: var(--blue-light); }
-
-.atom-table-wrap { flex: 1; overflow-y: auto; padding: 0 16px; }
-.atom-table {
-  width: 100%; border-collapse: collapse; font-size: 12px;
-  margin-top: 8px;
-}
-.atom-table th {
-  text-align: left; padding: 4px 4px;
-  color: var(--muted); font-size: 10px; text-transform: uppercase;
-  border-bottom: 1px solid var(--border); position: sticky; top: 0;
-  background: var(--surface);
-}
+.editor-right { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 200px; }
+.editor-presets { padding: 8px 14px; border-bottom: 1px solid #1e2d47; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.preset-btn { padding: 3px 9px; font-size: 11px; font-weight: 600; border: 1px solid #1e2d47; border-radius: 4px; background: transparent; color: #637a96; cursor: pointer; transition: all .18s; }
+.preset-btn:hover  { border-color: #1976D2; color: #90CAF9; }
+.preset-btn.active { background: var(--blue-dim); border-color: #1976D2; color: #90CAF9; }
+.atom-table-wrap { flex: 1; overflow-y: auto; padding: 0 14px; }
+.atom-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+.atom-table th { text-align: left; padding: 4px; color: #637a96; font-size: 10px; text-transform: uppercase; border-bottom: 1px solid #1e2d47; position: sticky; top: 0; background: #0f1623; }
 .atom-table td { padding: 3px 2px; vertical-align: middle; }
-.atom-table input[type=text] { padding: 4px 6px; font-size: 12px; }
-.atom-table input[type=number] { padding: 4px 6px; font-size: 12px; }
-.atom-table input.atom-type { width: 44px; }
+.atom-table input { padding: 4px 6px !important; font-size: 12px !important; }
+.atom-table input.atom-type   { width: 44px; }
 .atom-table input.atom-bondto { width: 36px; }
-.atom-table input.atom-r { width: 52px; }
-.atom-table input.atom-angle { width: 46px; }
-.idx-cell { width: 20px; color: var(--muted); font-size: 11px; text-align: center; }
-.del-atom-btn {
-  width: 20px; height: 20px; border-radius: 3px;
-  background: transparent; border: none; color: var(--muted);
-  cursor: pointer; font-size: 14px; line-height: 1;
-  transition: color var(--transition);
-}
-.del-atom-btn:hover { color: var(--error); }
-.add-atom-row { padding: 10px 16px; border-top: 1px solid var(--border); }
-
-.editor-mount-row {
-  padding: 10px 16px;
-  border-top: 1px solid var(--border);
-  display: flex; gap: 10px;
-}
+.atom-table input.atom-r      { width: 52px; }
+.atom-table input.atom-angle  { width: 46px; }
+.idx-cell { width: 20px; color: #637a96; font-size: 11px; text-align: center; }
+.del-atom-btn { width: 20px; height: 20px; border-radius: 3px; background: transparent; border: none; color: #637a96; cursor: pointer; font-size: 14px; line-height: 1; }
+.del-atom-btn:hover { color: #ef5350; }
+.add-atom-row  { padding: 8px 14px; border-top: 1px solid #1e2d47; }
+.editor-mount-row { padding: 8px 14px; border-top: 1px solid #1e2d47; display: flex; gap: 8px; }
 .editor-mount-row .field { flex: 1; }
-
-.editor-right {
-  flex: 1; display: flex; flex-direction: column;
-  min-width: 0;
-}
-.canvas-wrap {
-  flex: 1; position: relative; background: #080d18;
-}
-#mol-canvas {
-  display: block; width: 100%; height: 100%;
-}
-.canvas-hint {
-  position: absolute; bottom: 8px; left: 0; right: 0;
-  text-align: center; font-size: 10px; color: var(--muted);
-  pointer-events: none;
-}
-.canvas-status {
-  position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
-  font-size: 11px; color: var(--blue-light); opacity: 0;
-  transition: opacity 0.3s;
-  background: var(--card); border: 1px solid var(--border);
-  padding: 3px 10px; border-radius: 12px;
-  pointer-events: none;
-}
+.canvas-wrap { flex: 1; position: relative; background: #080d18; }
+#mol-canvas { display: block; width: 100%; height: 100%; }
+.canvas-hint   { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 10px; color: #637a96; pointer-events: none; }
+.canvas-status { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #90CAF9; opacity: 0; transition: opacity .3s; background: #141e2e; border: 1px solid #1e2d47; padding: 3px 10px; border-radius: 12px; pointer-events: none; white-space: nowrap; }
 .canvas-status.show { opacity: 1; }
-
-.editor-footer {
-  padding: 14px 20px;
-  border-top: 1px solid var(--border);
-  display: flex; justify-content: space-between; align-items: center;
-  gap: 10px;
-}
-.editor-footer-left { display: flex; gap: 8px; }
-.editor-footer-right { display: flex; gap: 8px; }
-
-/* ── Param sub-row inside sel-card ────────────────────────────────────────── */
-.shape-params { margin-top: 10px; display: none; text-align: left; }
-.sel-card.selected .shape-params { display: block; }
-.shape-params .field label { color: var(--muted); }
-
-/* ── Summary grid ─────────────────────────────────────────────────────────── */
-.summary-grid {
-  display: grid; grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.summary-item { display: flex; flex-direction: column; gap: 2px; }
-.summary-item dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
-.summary-item dd { font-size: 14px; color: var(--text); font-weight: 600; }
-
-/* ── Toggle ───────────────────────────────────────────────────────────────── */
-.toggle-wrap { display: flex; align-items: center; gap: 10px; }
-.toggle {
-  position: relative; display: inline-block; width: 36px; height: 20px;
-}
-.toggle input { opacity: 0; width: 0; height: 0; }
-.toggle-slider {
-  position: absolute; inset: 0;
-  background: var(--border); border-radius: 20px; cursor: pointer;
-  transition: background var(--transition);
-}
-.toggle-slider::before {
-  content: ''; position: absolute;
-  width: 14px; height: 14px; border-radius: 50%;
-  left: 3px; top: 3px;
-  background: white; transition: transform var(--transition);
-}
-.toggle input:checked + .toggle-slider { background: var(--blue); }
-.toggle input:checked + .toggle-slider::before { transform: translateX(16px); }
 
 /* ── Misc ─────────────────────────────────────────────────────────────────── */
 .hidden { display: none !important; }
-.mt4 { margin-top: 16px; }
-.mt2 { margin-top: 8px; }
-.dim-fade { opacity: 0.45; pointer-events: none; }
-
 .step-section { display: none; }
 .step-section.active { display: block; }
-
-/* ── Mobile ───────────────────────────────────────────────────────────────── */
-@media (max-width: 600px) {
-  header { padding: 0 16px; height: 48px; gap: 8px; }
-  header img { height: 26px; }
-  header h1 { font-size: 15px; }
-  header span { display: none; }
-
-  main { padding: 20px 14px 60px; }
-
-  .steps { margin-bottom: 28px; }
-  .step-label { display: none; }
-  .step-dot { width: 26px; height: 26px; font-size: 11px; }
-  .step-item:not(:last-child)::after { top: 13px; left: calc(50% + 16px); width: calc(100% - 32px); }
-
-  .card { padding: 16px; }
-
-  .sel-grid-4 { grid-template-columns: 1fr 1fr; }
-
-  .sel-card { padding: 12px 8px; }
-  .sel-card svg { width: 44px; height: 44px; }
-
-  .input-row { flex-wrap: wrap; }
-  .input-row .field { min-width: calc(50% - 6px); }
-  .input-unit { display: none; }
-
-  .att-grid { grid-template-columns: 1fr 1fr; }
-
-  .nav-row { flex-direction: column-reverse; gap: 10px; }
-  .nav-row .btn { width: 100%; justify-content: center; }
-  .nav-row .right { width: 100%; display: flex; gap: 8px; }
-  .nav-row .right .btn { flex: 1; }
-
-  .summary-grid { grid-template-columns: 1fr; }
-
-  /* Editor panel stacks vertically on mobile */
-  #editor-panel { width: 100vw; }
-  .editor-body { flex-direction: column; }
-  .editor-left { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: 55vh; overflow-y: auto; }
-  .editor-right { min-height: 240px; }
-  .editor-footer { flex-wrap: wrap; gap: 8px; }
-  .editor-footer-right { flex: 1; justify-content: flex-end; }
-
-  .atom-table-wrap { max-height: none; }
-}
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 12px; color: #637a96; font-weight: 500; }
+.empty-state { text-align: center; padding: 36px 16px; color: #637a96; }
+.empty-state p { font-size: 13px; margin-top: 10px; }
 </style>
 </head>
 
 <body>
 <div id="app">
 
-<header>
-  <img src="/static/logo.svg" alt="PoreMS" height="32" style="display:block;flex-shrink:0"/>
-  <h1>PoreMS</h1>
-  <span>Pore Generator</span>
-</header>
+<div class="app-header">
+  <div class="inner">
+    <img src="/static/logo.svg" alt="PoreMS" height="28" style="flex-shrink:0"/>
+    <h1>PoreMS</h1>
+    <span class="sub">Pore Generator</span>
+  </div>
+</div>
 
-<main>
+<main class="container-lg py-3 py-md-4">
+
   <!-- Step indicator -->
-  <div class="steps">
+  <div class="steps mb-4">
     <div class="step-item active" id="si-1">
       <div class="step-dot">1</div>
       <div class="step-label">Structure</div>
@@ -516,87 +207,103 @@ input::placeholder { color: var(--muted); }
 
   <!-- ─── Step 1: Crystal Structure ──────────────────────────────────────── -->
   <div class="step-section active" id="step-1">
-    <div class="card">
-      <div class="card-title">Crystal Structure</div>
-      <div class="sel-grid sel-grid-2" id="structure-grid">
 
-        <div class="sel-card selected" data-val="alpha">
-          <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
-            <!-- α-Cristobalite: tetragonal, square lattice feel -->
-            <circle cx="32" cy="32" r="4" fill="currentColor" opacity="0.9"/>
-            <circle cx="10" cy="10" r="2.5" fill="currentColor" opacity="0.7"/>
-            <circle cx="54" cy="10" r="2.5" fill="currentColor" opacity="0.7"/>
-            <circle cx="10" cy="54" r="2.5" fill="currentColor" opacity="0.7"/>
-            <circle cx="54" cy="54" r="2.5" fill="currentColor" opacity="0.7"/>
-            <circle cx="10" cy="32" r="2" fill="currentColor" opacity="0.5"/>
-            <circle cx="54" cy="32" r="2" fill="currentColor" opacity="0.5"/>
-            <circle cx="32" cy="10" r="2" fill="currentColor" opacity="0.5"/>
-            <circle cx="32" cy="54" r="2" fill="currentColor" opacity="0.5"/>
-            <line x1="10" y1="10" x2="32" y2="32"/><line x1="54" y1="10" x2="32" y2="32"/>
-            <line x1="10" y1="54" x2="32" y2="32"/><line x1="54" y1="54" x2="32" y2="32"/>
-            <line x1="10" y1="32" x2="32" y2="32"/><line x1="54" y1="32" x2="32" y2="32"/>
-            <line x1="32" y1="10" x2="32" y2="32"/><line x1="32" y1="54" x2="32" y2="32"/>
-          </svg>
-          <div class="sel-card-name">α-Cristobalite</div>
-          <div class="sel-card-sub">Tetragonal • SiO₂</div>
-        </div>
-
-        <div class="sel-card" data-val="beta">
-          <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
-            <!-- β-Cristobalite: cubic, hexagonal projection -->
-            <circle cx="32" cy="32" r="4" fill="currentColor" opacity="0.9"/>
-            <circle cx="32" cy="8"  r="2.5" fill="currentColor" opacity="0.7"/>
-            <circle cx="8"  cy="20" r="2.5" fill="currentColor" opacity="0.7"/>
-            <circle cx="8"  cy="44" r="2.5" fill="currentColor" opacity="0.7"/>
-            <circle cx="32" cy="56" r="2.5" fill="currentColor" opacity="0.7"/>
-            <circle cx="56" cy="44" r="2.5" fill="currentColor" opacity="0.7"/>
-            <circle cx="56" cy="20" r="2.5" fill="currentColor" opacity="0.7"/>
-            <line x1="32" y1="8"  x2="56" y2="20"/>
-            <line x1="56" y1="20" x2="56" y2="44"/>
-            <line x1="56" y1="44" x2="32" y2="56"/>
-            <line x1="32" y1="56" x2="8"  y2="44"/>
-            <line x1="8"  y1="44" x2="8"  y2="20"/>
-            <line x1="8"  y1="20" x2="32" y2="8"/>
-            <line x1="32" y1="8"  x2="32" y2="32"/>
-            <line x1="56" y1="20" x2="32" y2="32"/>
-            <line x1="56" y1="44" x2="32" y2="32"/>
-            <line x1="32" y1="56" x2="32" y2="32"/>
-            <line x1="8"  y1="44" x2="32" y2="32"/>
-            <line x1="8"  y1="20" x2="32" y2="32"/>
-          </svg>
-          <div class="sel-card-name">β-Cristobalite</div>
-          <div class="sel-card-sub">Cubic • SiO₂</div>
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="sec-title">Crystal Structure</div>
+        <div class="row g-3" id="structure-grid">
+          <div class="col-6">
+            <div class="sel-card selected" data-val="alpha">
+              <svg width="56" height="56" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="32" cy="32" r="4" fill="currentColor" opacity=".9"/>
+                <circle cx="10" cy="10" r="2.5" fill="currentColor" opacity=".7"/>
+                <circle cx="54" cy="10" r="2.5" fill="currentColor" opacity=".7"/>
+                <circle cx="10" cy="54" r="2.5" fill="currentColor" opacity=".7"/>
+                <circle cx="54" cy="54" r="2.5" fill="currentColor" opacity=".7"/>
+                <circle cx="10" cy="32" r="2" fill="currentColor" opacity=".5"/>
+                <circle cx="54" cy="32" r="2" fill="currentColor" opacity=".5"/>
+                <circle cx="32" cy="10" r="2" fill="currentColor" opacity=".5"/>
+                <circle cx="32" cy="54" r="2" fill="currentColor" opacity=".5"/>
+                <line x1="10" y1="10" x2="32" y2="32"/><line x1="54" y1="10" x2="32" y2="32"/>
+                <line x1="10" y1="54" x2="32" y2="32"/><line x1="54" y1="54" x2="32" y2="32"/>
+                <line x1="10" y1="32" x2="32" y2="32"/><line x1="54" y1="32" x2="32" y2="32"/>
+                <line x1="32" y1="10" x2="32" y2="32"/><line x1="32" y1="54" x2="32" y2="32"/>
+              </svg>
+              <div class="sel-card-name">α-Cristobalite</div>
+              <div class="sel-card-sub">Tetragonal · SiO₂</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="sel-card" data-val="beta">
+              <svg width="56" height="56" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="32" cy="32" r="4" fill="currentColor" opacity=".9"/>
+                <circle cx="32" cy="8"  r="2.5" fill="currentColor" opacity=".7"/>
+                <circle cx="8"  cy="20" r="2.5" fill="currentColor" opacity=".7"/>
+                <circle cx="8"  cy="44" r="2.5" fill="currentColor" opacity=".7"/>
+                <circle cx="32" cy="56" r="2.5" fill="currentColor" opacity=".7"/>
+                <circle cx="56" cy="44" r="2.5" fill="currentColor" opacity=".7"/>
+                <circle cx="56" cy="20" r="2.5" fill="currentColor" opacity=".7"/>
+                <line x1="32" y1="8"  x2="56" y2="20"/><line x1="56" y1="20" x2="56" y2="44"/>
+                <line x1="56" y1="44" x2="32" y2="56"/><line x1="32" y1="56" x2="8"  y2="44"/>
+                <line x1="8"  y1="44" x2="8"  y2="20"/><line x1="8"  y1="20" x2="32" y2="8"/>
+                <line x1="32" y1="8"  x2="32" y2="32"/><line x1="56" y1="20" x2="32" y2="32"/>
+                <line x1="56" y1="44" x2="32" y2="32"/><line x1="32" y1="56" x2="32" y2="32"/>
+                <line x1="8"  y1="44" x2="32" y2="32"/><line x1="8"  y1="20" x2="32" y2="32"/>
+              </svg>
+              <div class="sel-card-name">β-Cristobalite</div>
+              <div class="sel-card-sub">Cubic · SiO₂</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-title">Unit Cell Dimensions</div>
-      <div class="input-row">
-        <div class="field"><label>X</label><input type="number" id="dim-x" value="4" step="0.5" min="1"></div>
-        <div class="input-unit">nm</div>
-        <div class="field"><label>Y</label><input type="number" id="dim-y" value="4" step="0.5" min="1"></div>
-        <div class="input-unit">nm</div>
-        <div class="field"><label>Z</label><input type="number" id="dim-z" value="4" step="0.5" min="1"></div>
-        <div class="input-unit">nm</div>
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="sec-title">Unit Cell Dimensions</div>
+        <div class="row g-2">
+          <div class="col-4">
+            <label class="form-label small text-secondary mb-1">X</label>
+            <div class="input-group input-group-sm">
+              <input type="number" class="form-control" id="dim-x" value="4" step="0.5" min="1">
+              <span class="input-group-text">nm</span>
+            </div>
+          </div>
+          <div class="col-4">
+            <label class="form-label small text-secondary mb-1">Y</label>
+            <div class="input-group input-group-sm">
+              <input type="number" class="form-control" id="dim-y" value="4" step="0.5" min="1">
+              <span class="input-group-text">nm</span>
+            </div>
+          </div>
+          <div class="col-4">
+            <label class="form-label small text-secondary mb-1">Z</label>
+            <div class="input-group input-group-sm">
+              <input type="number" class="form-control" id="dim-z" value="4" step="0.5" min="1">
+              <span class="input-group-text">nm</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-title">Channel Direction</div>
-      <div class="seg-control" id="direction-ctrl">
-        <button class="seg-btn" data-val="x">x</button>
-        <button class="seg-btn" data-val="y">y</button>
-        <button class="seg-btn active" data-val="z">z</button>
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="sec-title">Channel Direction</div>
+        <div class="seg-control" id="direction-ctrl">
+          <button class="seg-btn" data-val="x">x</button>
+          <button class="seg-btn" data-val="y">y</button>
+          <button class="seg-btn active" data-val="z">z</button>
+        </div>
       </div>
     </div>
 
     <div class="nav-row">
       <div></div>
       <div class="right">
-        <button class="btn btn-primary" onclick="goStep(2)">
+        <button class="btn btn-primary d-flex align-items-center gap-2" onclick="goStep(2)">
           Shape &amp; Geometry
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </button>
       </div>
     </div>
@@ -604,122 +311,128 @@ input::placeholder { color: var(--muted); }
 
   <!-- ─── Step 2: Pore Shape ──────────────────────────────────────────────── -->
   <div class="step-section" id="step-2">
-    <div class="card">
-      <div class="card-title">Pore Shape</div>
-      <div class="sel-grid sel-grid-4" id="shape-grid">
 
-        <div class="sel-card selected" data-val="cylinder">
-          <svg width="56" height="56" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
-            <ellipse cx="40" cy="18" rx="28" ry="7"/>
-            <line x1="12" y1="18" x2="12" y2="62"/>
-            <line x1="68" y1="18" x2="68" y2="62"/>
-            <ellipse cx="40" cy="62" rx="28" ry="7"/>
-            <ellipse cx="40" cy="18" rx="13" ry="3.5" stroke-dasharray="5 3" opacity="0.45"/>
-            <line x1="27" y1="18" x2="27" y2="62" stroke-dasharray="5 3" opacity="0.45"/>
-            <line x1="53" y1="18" x2="53" y2="62" stroke-dasharray="5 3" opacity="0.45"/>
-            <ellipse cx="40" cy="62" rx="13" ry="3.5" stroke-dasharray="5 3" opacity="0.45"/>
-          </svg>
-          <div class="sel-card-name">Cylinder</div>
-          <div class="sel-card-sub">Circular channel</div>
-          <div class="shape-params">
-            <div class="field">
-              <label>Diameter</label>
-              <input type="number" id="diam-cyl" value="2" step="0.1" min="0.5">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="sec-title">Pore Shape</div>
+        <div class="row g-2" id="shape-grid">
+
+          <div class="col-6 col-md-3">
+            <div class="sel-card selected" data-val="cylinder">
+              <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
+                <ellipse cx="40" cy="18" rx="28" ry="7"/><line x1="12" y1="18" x2="12" y2="62"/><line x1="68" y1="18" x2="68" y2="62"/><ellipse cx="40" cy="62" rx="28" ry="7"/>
+                <ellipse cx="40" cy="18" rx="13" ry="3.5" stroke-dasharray="5 3" opacity=".4"/><line x1="27" y1="18" x2="27" y2="62" stroke-dasharray="5 3" opacity=".4"/><line x1="53" y1="18" x2="53" y2="62" stroke-dasharray="5 3" opacity=".4"/><ellipse cx="40" cy="62" rx="13" ry="3.5" stroke-dasharray="5 3" opacity=".4"/>
+              </svg>
+              <div class="sel-card-name">Cylinder</div>
+              <div class="sel-card-sub">Circular channel</div>
+              <div class="shape-params">
+                <label class="form-label small text-secondary mb-1">Diameter</label>
+                <div class="input-group input-group-sm"><input type="number" class="form-control" id="diam-cyl" value="2" step="0.1" min="0.5"><span class="input-group-text">nm</span></div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="sel-card" data-val="slit">
-          <svg width="56" height="56" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
-            <rect x="6" y="6"  width="68" height="24" rx="3"/>
-            <rect x="6" y="50" width="68" height="24" rx="3"/>
-            <line x1="25" y1="32" x2="25" y2="50" stroke-dasharray="5 3" opacity="0.45"/>
-            <line x1="55" y1="32" x2="55" y2="50" stroke-dasharray="5 3" opacity="0.45"/>
-            <line x1="40" y1="33" x2="40" y2="49"/>
-            <polyline points="36,38 40,33 44,38" stroke-width="1.5"/>
-            <polyline points="36,44 40,49 44,44" stroke-width="1.5"/>
-          </svg>
-          <div class="sel-card-name">Slit</div>
-          <div class="sel-card-sub">Planar channel</div>
-          <div class="shape-params">
-            <div class="field">
-              <label>Height</label>
-              <input type="number" id="diam-slit" value="2" step="0.1" min="0.5">
+          <div class="col-6 col-md-3">
+            <div class="sel-card" data-val="slit">
+              <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="6" y="6" width="68" height="24" rx="3"/><rect x="6" y="50" width="68" height="24" rx="3"/>
+                <line x1="40" y1="33" x2="40" y2="49"/><polyline points="36,38 40,33 44,38"/><polyline points="36,44 40,49 44,44"/>
+              </svg>
+              <div class="sel-card-name">Slit</div>
+              <div class="sel-card-sub">Planar channel</div>
+              <div class="shape-params">
+                <label class="form-label small text-secondary mb-1">Height</label>
+                <div class="input-group input-group-sm"><input type="number" class="form-control" id="diam-slit" value="2" step="0.1" min="0.5"><span class="input-group-text">nm</span></div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="sel-card" data-val="sphere">
-          <svg width="56" height="56" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
-            <rect x="5" y="5" width="70" height="70" rx="5"/>
-            <circle cx="40" cy="40" r="22" stroke-dasharray="5 3" opacity="0.6"/>
-            <ellipse cx="40" cy="40" rx="22" ry="7" stroke-dasharray="4 3" opacity="0.35"/>
-          </svg>
-          <div class="sel-card-name">Sphere</div>
-          <div class="sel-card-sub">Spherical cavity</div>
-          <div class="shape-params">
-            <div class="field">
-              <label>Diameter</label>
-              <input type="number" id="diam-sph" value="2" step="0.1" min="0.5">
+          <div class="col-6 col-md-3">
+            <div class="sel-card" data-val="sphere">
+              <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="5" y="5" width="70" height="70" rx="5"/>
+                <circle cx="40" cy="40" r="22" stroke-dasharray="5 3" opacity=".6"/>
+                <ellipse cx="40" cy="40" rx="22" ry="7" stroke-dasharray="4 3" opacity=".35"/>
+              </svg>
+              <div class="sel-card-name">Sphere</div>
+              <div class="sel-card-sub">Spherical cavity</div>
+              <div class="shape-params">
+                <label class="form-label small text-secondary mb-1">Diameter</label>
+                <div class="input-group input-group-sm"><input type="number" class="form-control" id="diam-sph" value="2" step="0.1" min="0.5"><span class="input-group-text">nm</span></div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="sel-card" data-val="cone">
-          <svg width="56" height="56" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
-            <rect x="5" y="5" width="70" height="70" rx="5"/>
-            <path d="M 18 12 L 62 12 L 52 68 L 28 68 Z" stroke-dasharray="5 3" opacity="0.6"/>
-            <ellipse cx="40" cy="12" rx="22" ry="5" stroke-dasharray="4 3" opacity="0.4"/>
-            <ellipse cx="40" cy="68" rx="12" ry="3" stroke-dasharray="4 3" opacity="0.4"/>
-          </svg>
-          <div class="sel-card-name">Cone</div>
-          <div class="sel-card-sub">Tapered channel</div>
-          <div class="shape-params">
-            <div class="input-row" style="gap:6px">
-              <div class="field"><label>Diam. top</label><input type="number" id="diam-cone1" value="2" step="0.1" min="0.5"></div>
-              <div class="field"><label>Diam. bottom</label><input type="number" id="diam-cone2" value="1" step="0.1" min="0.1"></div>
+          <div class="col-6 col-md-3">
+            <div class="sel-card" data-val="cone">
+              <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="5" y="5" width="70" height="70" rx="5"/>
+                <path d="M 18 12 L 62 12 L 52 68 L 28 68 Z" stroke-dasharray="5 3" opacity=".6"/>
+                <ellipse cx="40" cy="12" rx="22" ry="5" stroke-dasharray="4 3" opacity=".4"/>
+                <ellipse cx="40" cy="68" rx="12" ry="3" stroke-dasharray="4 3" opacity=".4"/>
+              </svg>
+              <div class="sel-card-name">Cone</div>
+              <div class="sel-card-sub">Tapered channel</div>
+              <div class="shape-params">
+                <div class="row g-1">
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px">Top (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-cone1" value="2" step="0.1" min="0.5">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px">Bottom (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-cone2" value="1" step="0.1" min="0.1">
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
+
         </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-title">Reservoir</div>
-      <div class="input-row">
-        <div class="field">
-          <label>Reservoir length (0 = no reservoir)</label>
-          <input type="number" id="reservoir" value="0" step="0.5" min="0">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="sec-title">Reservoir</div>
+        <div class="input-group input-group-sm" style="max-width:240px">
+          <input type="number" class="form-control" id="reservoir" value="0" step="0.5" min="0" placeholder="0 = no reservoir">
+          <span class="input-group-text">nm</span>
         </div>
-        <div class="input-unit">nm</div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-title">Hydroxylation</div>
-      <div class="input-row">
-        <div class="field">
-          <label>Interior surface</label>
-          <input type="number" id="hydro-in" value="0" step="0.5" min="0">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="sec-title">Hydroxylation</div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small text-secondary mb-1">Interior surface</label>
+            <div class="input-group input-group-sm">
+              <input type="number" class="form-control" id="hydro-in" value="0" step="0.5" min="0">
+              <span class="input-group-text">μmol/m²</span>
+            </div>
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-secondary mb-1">Exterior surface</label>
+            <div class="input-group input-group-sm">
+              <input type="number" class="form-control" id="hydro-ex" value="0" step="0.5" min="0">
+              <span class="input-group-text">μmol/m²</span>
+            </div>
+          </div>
         </div>
-        <div class="input-unit">μmol/m²</div>
-        <div class="field">
-          <label>Exterior surface</label>
-          <input type="number" id="hydro-ex" value="0" step="0.5" min="0">
-        </div>
-        <div class="input-unit">μmol/m²</div>
       </div>
     </div>
 
     <div class="nav-row">
-      <button class="btn btn-ghost" onclick="goStep(1)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      <button class="btn btn-outline-secondary d-flex align-items-center gap-2" onclick="goStep(1)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
         Back
       </button>
       <div class="right">
-        <button class="btn btn-primary" onclick="goStep(3)">
+        <button class="btn btn-primary d-flex align-items-center gap-2" onclick="goStep(3)">
           Surface Molecules
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </button>
       </div>
     </div>
@@ -727,33 +440,33 @@ input::placeholder { color: var(--muted); }
 
   <!-- ─── Step 3: Surface Functionalization ──────────────────────────────── -->
   <div class="step-section" id="step-3">
-    <div class="card">
-      <div class="card-title">Surface Molecules</div>
-      <div id="attachment-list" class="attachment-list"></div>
-      <div id="attachment-empty" class="empty-state">
-        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
-          <circle cx="12" cy="12" r="10"/>
-          <path d="M12 8v8M8 12h8"/>
-        </svg>
-        <p>No surface molecules added.<br>The pore will be generated with hydroxylated surface only.</p>
-      </div>
-      <div class="mt4">
-        <button class="btn btn-ghost btn-sm" onclick="addAttachment()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
-          Add Attachment
-        </button>
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="sec-title">Surface Molecules</div>
+        <div id="attachment-list" class="d-flex flex-column gap-2"></div>
+        <div id="attachment-empty" class="empty-state">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" style="opacity:.2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
+          <p>No molecules added.<br>The pore will use hydroxylated surface only.</p>
+        </div>
+        <div class="mt-3">
+          <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" onclick="addAttachment()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            Add Attachment
+          </button>
+        </div>
       </div>
     </div>
 
     <div class="nav-row">
-      <button class="btn btn-ghost" onclick="goStep(2)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      <button class="btn btn-outline-secondary d-flex align-items-center gap-2" onclick="goStep(2)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
         Back
       </button>
       <div class="right">
-        <button class="btn btn-primary" onclick="goStep(4)">
+        <button class="btn btn-primary d-flex align-items-center gap-2" onclick="goStep(4)">
           Review &amp; Generate
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </button>
       </div>
     </div>
@@ -761,52 +474,53 @@ input::placeholder { color: var(--muted); }
 
   <!-- ─── Step 4: Generate ────────────────────────────────────────────────── -->
   <div class="step-section" id="step-4">
-    <div class="card" id="summary-card">
-      <div class="card-title">Configuration Summary</div>
-      <div class="summary-grid" id="summary-grid"></div>
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="sec-title">Configuration Summary</div>
+        <div class="summary-grid" id="summary-grid"></div>
+      </div>
     </div>
 
-    <div class="card" id="generate-card">
-      <div id="gen-idle">
-        <p style="color:var(--muted);font-size:13px;margin-bottom:16px">
-          All parameters are set. Click Generate to build the pore structure.
-        </p>
-        <button class="btn btn-primary" id="gen-btn" onclick="startGenerate()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          Generate Pore
-        </button>
-      </div>
+    <div class="card mb-3">
+      <div class="card-body">
+        <div id="gen-idle">
+          <p class="text-secondary small mb-3">All parameters are set. Click Generate to build the pore structure.</p>
+          <button class="btn btn-primary d-inline-flex align-items-center gap-2" id="gen-btn" onclick="startGenerate()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Generate Pore
+          </button>
+        </div>
 
-      <div id="gen-progress" class="hidden">
-        <div class="progress-wrap">
-          <div class="progress-label">
-            <span id="progress-msg">Initializing…</span>
-            <span id="progress-pct">0%</span>
+        <div id="gen-progress" class="hidden">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="small text-secondary" id="progress-msg">Initializing…</span>
+            <span class="small text-secondary" id="progress-pct">0%</span>
           </div>
-          <div class="progress-bar-track">
-            <div class="progress-bar-fill pulse" id="progress-fill"></div>
+          <div class="progress">
+            <div class="progress-bar pulse" id="progress-fill" style="width:0%"></div>
           </div>
         </div>
-      </div>
 
-      <div id="gen-results" class="hidden">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4caf50" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
-          <span style="font-weight:600;color:var(--success)">Pore generated successfully</span>
+        <div id="gen-results" class="hidden">
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4caf50" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+            <span class="fw-semibold" style="color:#4caf50">Pore generated successfully</span>
+          </div>
+          <div id="results-table-wrap" class="table-responsive mb-3"></div>
+          <a class="btn btn-primary d-inline-flex align-items-center gap-2" id="download-btn" href="#" download="pore.zip">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download pore.zip
+          </a>
         </div>
-        <div id="results-table-wrap" style="overflow-x:auto;margin-bottom:16px"></div>
-        <a class="btn btn-primary" id="download-btn" href="#" download="pore.zip">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Download pore.zip
-        </a>
-      </div>
 
-      <div id="gen-error" class="hidden" style="color:var(--error);font-size:13px;"></div>
+        <div id="gen-error" class="hidden text-danger small"></div>
+      </div>
     </div>
 
     <div class="nav-row">
-      <button class="btn btn-ghost" onclick="goStep(3)">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      <button class="btn btn-outline-secondary d-flex align-items-center gap-2" onclick="goStep(3)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
         Back
       </button>
       <div></div>
@@ -816,105 +530,99 @@ input::placeholder { color: var(--muted); }
 </main>
 </div><!-- #app -->
 
-<!-- ─── Molecule Editor ───────────────────────────────────────────────────── -->
-<div id="editor-overlay" onclick="closeEditor()"></div>
-
-<div id="editor-panel">
-  <div class="editor-header">
-    <h2>Molecule Editor</h2>
-    <div style="display:flex;gap:8px;align-items:center">
-      <span id="editor-mol-label" style="font-size:12px;color:var(--muted)"></span>
-      <button class="btn btn-ghost btn-sm" onclick="closeEditor()">✕</button>
+<!-- ─── Molecule Editor (Bootstrap Offcanvas) ─────────────────────────────── -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="editor-panel">
+  <div class="offcanvas-header" style="border-bottom:1px solid #1e2d47">
+    <h5 class="offcanvas-title fs-6 fw-bold">Molecule Editor</h5>
+    <div class="d-flex align-items-center gap-2">
+      <span id="editor-mol-label" class="text-secondary small"></span>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
     </div>
   </div>
 
-  <div class="editor-body">
-    <div class="editor-left">
-      <div class="editor-presets">
-        <span style="font-size:11px;color:var(--muted);margin-right:4px;align-self:center">Preset:</span>
-        <button class="preset-btn" data-preset="tms">TMS</button>
-        <button class="preset-btn" data-preset="silanol">Silanol</button>
-        <button class="preset-btn" data-preset="alkane">Alkane</button>
-        <button class="preset-btn" data-preset="alcohol">Alcohol</button>
-        <button class="preset-btn" data-preset="ketone">Ketone</button>
-        <button class="preset-btn" data-preset="custom">Custom</button>
-      </div>
-
-      <div id="preset-params" class="hidden" style="padding:8px 16px;border-bottom:1px solid var(--border);display:flex;gap:8px">
-        <div class="field" id="pp-length-wrap">
-          <label>Length (n)</label>
-          <input type="number" id="pp-length" value="4" min="1" max="20" style="width:70px">
+  <div class="offcanvas-body">
+    <div class="editor-body">
+      <div class="editor-left">
+        <div class="editor-presets">
+          <span class="text-secondary me-1" style="font-size:11px">Preset:</span>
+          <button class="preset-btn" data-preset="tms">TMS</button>
+          <button class="preset-btn" data-preset="silanol">Silanol</button>
+          <button class="preset-btn" data-preset="alkane">Alkane</button>
+          <button class="preset-btn" data-preset="alcohol">Alcohol</button>
+          <button class="preset-btn" data-preset="ketone">Ketone</button>
+          <button class="preset-btn" data-preset="custom">Custom</button>
         </div>
-        <div class="field hidden" id="pp-pos-wrap">
-          <label>Keto pos</label>
-          <input type="number" id="pp-pos" value="2" min="1" max="20" style="width:60px">
+
+        <div id="preset-params" class="hidden px-3 py-2 d-flex gap-2 align-items-end" style="border-bottom:1px solid #1e2d47">
+          <div class="field" id="pp-length-wrap">
+            <label>Length (n)</label>
+            <input type="number" class="form-control form-control-sm" id="pp-length" value="4" min="1" max="20" style="width:70px">
+          </div>
+          <div class="field hidden" id="pp-pos-wrap">
+            <label>Keto pos</label>
+            <input type="number" class="form-control form-control-sm" id="pp-pos" value="2" min="1" max="20" style="width:60px">
+          </div>
+          <button class="btn btn-outline-secondary btn-sm" onclick="loadPresetAtoms()">Load</button>
         </div>
-        <button class="btn btn-ghost btn-sm" onclick="loadPresetAtoms()" style="align-self:flex-end">Load</button>
-      </div>
 
-      <div class="atom-table-wrap">
-        <table class="atom-table">
-          <thead>
-            <tr>
-              <th class="idx-cell">#</th>
-              <th>Type</th>
-              <th>Bond→</th>
-              <th>r (nm)</th>
-              <th>θ (°)</th>
-              <th>φ (°)</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="atom-tbody"></tbody>
-        </table>
-      </div>
-
-      <div class="add-atom-row">
-        <button class="btn btn-ghost btn-sm" onclick="addAtomRow()">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
-          Add Atom
-        </button>
-      </div>
-
-      <div class="editor-mount-row">
-        <div class="field">
-          <label>Mount atom index</label>
-          <input type="number" id="ed-mount" value="0" min="0">
+        <div class="atom-table-wrap">
+          <table class="atom-table">
+            <thead>
+              <tr>
+                <th class="idx-cell">#</th>
+                <th>Type</th><th>Bond→</th><th>r (nm)</th><th>θ°</th><th>φ°</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="atom-tbody"></tbody>
+          </table>
         </div>
-        <div class="field">
-          <label>Axis atom 1</label>
-          <input type="number" id="ed-axis0" value="0" min="0">
+
+        <div class="add-atom-row">
+          <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onclick="addAtomRow()">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            Add Atom
+          </button>
         </div>
-        <div class="field">
-          <label>Axis atom 2</label>
-          <input type="number" id="ed-axis1" value="1" min="0">
+
+        <div class="editor-mount-row">
+          <div class="field">
+            <label>Mount</label>
+            <input type="number" class="form-control form-control-sm" id="ed-mount" value="0" min="0">
+          </div>
+          <div class="field">
+            <label>Axis 1</label>
+            <input type="number" class="form-control form-control-sm" id="ed-axis0" value="0" min="0">
+          </div>
+          <div class="field">
+            <label>Axis 2</label>
+            <input type="number" class="form-control form-control-sm" id="ed-axis1" value="1" min="0">
+          </div>
+        </div>
+      </div><!-- .editor-left -->
+
+      <div class="editor-right">
+        <div class="canvas-wrap">
+          <canvas id="mol-canvas"></canvas>
+          <div class="canvas-hint">Scroll to zoom · Drag to rotate</div>
+          <div class="canvas-status" id="canvas-status"></div>
         </div>
       </div>
-    </div>
+    </div><!-- .editor-body -->
+  </div><!-- .offcanvas-body -->
 
-    <div class="editor-right">
-      <div class="canvas-wrap">
-        <canvas id="mol-canvas"></canvas>
-        <div class="canvas-hint">Scroll to zoom · Drag to rotate</div>
-        <div class="canvas-status" id="canvas-status"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="editor-footer">
-    <div class="editor-footer-left">
-      <button class="btn btn-ghost btn-sm" onclick="previewMolecule()">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-        Preview
-      </button>
-    </div>
-    <div class="editor-footer-right">
-      <button class="btn btn-ghost btn-sm" onclick="closeEditor()">Cancel</button>
+  <div class="d-flex justify-content-between align-items-center px-3 py-2" style="border-top:1px solid #1e2d47">
+    <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onclick="previewMolecule()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      Preview
+    </button>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-secondary btn-sm" onclick="closeEditor()">Cancel</button>
       <button class="btn btn-primary btn-sm" onclick="saveEditor()">Save &amp; Close</button>
     </div>
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script type="importmap">
 {
   "imports": {
