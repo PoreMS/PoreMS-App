@@ -70,15 +70,36 @@ _COV_RADII = {
 
 
 def _internal_coords(positions_nm: list, bonds: list) -> list:
-    """Return PoreMS-style internal coords (bond_to, r, theta, phi) for each atom."""
+    """Return PoreMS-style internal coords (bond_to, r, theta, phi) for each atom.
+
+    PoreMS mol.add(type, parent_idx, r=r, theta=theta, phi=phi) without a bond
+    axis uses world-space spherical coordinates:
+        theta = arccos(v_z / r)   (polar angle from world z)
+        phi   = atan2(v_y, v_x)   (azimuthal angle from world x)
+    where v = pos[i] - pos[parent].  This inverse is therefore exact.
+    """
+    from collections import deque
+
     n = len(positions_nm)
     pos = [np.asarray(p, dtype=float) for p in positions_nm]
 
-    # Parent = bonded neighbour with the lowest index
+    # BFS spanning tree to assign parents (avoids picking false cross-bonds)
+    adj: list[list[int]] = [[] for _ in range(n)]
+    for a, b in bonds:
+        adj[a].append(b)
+        adj[b].append(a)
+
     parents: list[int] = [-1] * n
-    for i in range(1, n):
-        cands = [min(a, b) for a, b in bonds if max(a, b) == i and min(a, b) < i]
-        parents[i] = min(cands) if cands else i - 1
+    visited = [False] * n
+    visited[0] = True
+    q: deque[int] = deque([0])
+    while q:
+        node = q.popleft()
+        for nb in sorted(adj[node]):
+            if not visited[nb]:
+                visited[nb] = True
+                parents[nb] = node
+                q.append(nb)
 
     result = []
     for i in range(n):
@@ -89,33 +110,11 @@ def _internal_coords(positions_nm: list, bonds: list) -> list:
 
         v = pos[i] - pos[pi]
         r = float(np.linalg.norm(v))
+        r_safe = r or 1.0
+        vn = v / r_safe
 
-        gpi = parents[pi]
-        if gpi < 0:
-            result.append({"bond_to": pi, "r": round(r, 4), "theta": 0.0, "phi": 0.0})
-            continue
-
-        w = pos[pi] - pos[gpi]
-        wn = float(np.linalg.norm(w))
-        cos_t = float(np.clip(np.dot(w / wn, v / (r or 1)), -1, 1))
-        theta = float(np.degrees(np.arccos(cos_t)))
-
-        # Dihedral phi using great-grandparent
-        ggpi = parents[gpi]
-        phi = 0.0
-        if ggpi >= 0:
-            b1 = pos[gpi]  - pos[ggpi]
-            b2 = pos[pi]   - pos[gpi]
-            b3 = pos[i]    - pos[pi]
-            n1 = np.cross(b1, b2)
-            n2 = np.cross(b2, b3)
-            n1n, n2n = np.linalg.norm(n1), np.linalg.norm(n2)
-            if n1n > 1e-8 and n2n > 1e-8:
-                n1 /= n1n
-                n2 /= n2n
-                b2u = b2 / (np.linalg.norm(b2) + 1e-12)
-                m1 = np.cross(n1, b2u)
-                phi = float(np.degrees(np.arctan2(np.dot(m1, n2), np.dot(n1, n2))))
+        theta = float(np.degrees(np.arccos(float(np.clip(vn[2], -1.0, 1.0)))))
+        phi = float(np.degrees(np.arctan2(float(vn[1]), float(vn[0]))))
 
         result.append({"bond_to": pi, "r": round(r, 4), "theta": round(theta, 3), "phi": round(phi, 3)})
 
@@ -146,7 +145,7 @@ def _atoms_and_bonds(mol: pms.Molecule, known_bonds: list | None = None) -> dict
                 dy = float(positions[i][1] - positions[j][1])
                 dz = float(positions[i][2] - positions[j][2])
                 d = math.sqrt(dx * dx + dy * dy + dz * dz)
-                if d < (ri + rj) * 1.5:
+                if d < (ri + rj) * 1.3:
                     bonds.append([i, j])
 
     return {"atoms": atoms, "bonds": bonds}
@@ -313,6 +312,11 @@ async def molecule_template(name: str, length: int = 4, pos: int = 2):
         else:
             raise HTTPException(400, f"Unknown template: {name}")
         data = _atoms_and_bonds(mol)
+        # Shift atom 0 to origin so custom round-trips produce identical positions
+        if data["atoms"]:
+            ox, oy, oz = data["atoms"][0]["pos"]
+            for a in data["atoms"]:
+                a["pos"] = [round(a["pos"][0] - ox, 4), round(a["pos"][1] - oy, 4), round(a["pos"][2] - oz, 4)]
         positions_nm = [np.array([v / 10 for v in a["pos"]]) for a in data["atoms"]]
         data["internal"] = _internal_coords(positions_nm, data["bonds"])
         return data

@@ -121,18 +121,22 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 .preset-btn.active { background: var(--blue-dim); border-color: #1976D2; color: #90CAF9; }
 .upload-gro-label { padding: 3px 9px; font-size: 11px; font-weight: 600; border: 1px dashed #1e2d47; border-radius: 4px; background: transparent; color: #637a96; cursor: pointer; transition: all .18s; }
 .upload-gro-label:hover { border-color: #1976D2; color: #90CAF9; }
-.atom-table-wrap { flex: 1; overflow-y: auto; padding: 0 14px; }
-.atom-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
-.atom-table th { text-align: left; padding: 4px; color: #637a96; font-size: 10px; text-transform: uppercase; border-bottom: 1px solid #1e2d47; position: sticky; top: 0; background: #0f1623; }
+.atom-table-wrap { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 8px; }
+.atom-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; table-layout: fixed; }
+.atom-table th { text-align: left; padding: 3px 2px; color: #637a96; font-size: 10px; text-transform: uppercase; border-bottom: 1px solid #1e2d47; position: sticky; top: 0; background: #0f1623; white-space: nowrap; overflow: hidden; }
 .atom-table td { padding: 3px 2px; vertical-align: middle; }
-.atom-table input { padding: 4px 6px !important; font-size: 12px !important; }
-.atom-table input.atom-type   { width: 46px; }
-.atom-table input.atom-bondto { width: 38px; }
-.atom-table input.atom-r      { width: 80px; }
-.atom-table input.atom-angle  { width: 70px; }
-.atom-table input.atom-charge { width: 64px; }
+.atom-table input { padding: 3px 5px !important; font-size: 12px !important; }
+/* hide number-input spinners to reclaim space */
+.atom-table input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.atom-table input[type=number]::-webkit-inner-spin-button,
+.atom-table input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.atom-table input.atom-type   { width: 40px; }
+.atom-table input.atom-bondto { width: 28px; }
+.atom-table input.atom-r      { width: 66px; }
+.atom-table input.atom-angle  { width: 60px; }
+.atom-table input.atom-charge { width: 54px; }
 .idx-cell { width: 20px; color: #637a96; font-size: 11px; text-align: center; }
-.del-atom-btn { width: 20px; height: 20px; border-radius: 3px; background: transparent; border: none; color: #637a96; cursor: pointer; font-size: 14px; line-height: 1; }
+.del-atom-btn { width: 22px; height: 22px; padding: 0; border-radius: 3px; background: transparent; border: none; color: #637a96; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .del-atom-btn:hover { color: #ef5350; }
 .add-atom-row  { padding: 8px 14px; border-top: 1px solid #1e2d47; }
 .charge-bar { padding: 6px 14px; border-top: 1px solid #1e2d47; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11px; }

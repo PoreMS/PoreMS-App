@@ -632,7 +632,7 @@ function appendAtomRow(atom, idx) {
     <td>${isFirst ? '—' : `<input type="number" class="atom-angle" value="${(atom.theta ?? 0).toFixed(3)}" step="0.001">`}</td>
     <td>${isFirst ? '—' : `<input type="number" class="atom-angle" value="${(atom.phi ?? 0).toFixed(3)}" step="0.001">`}</td>
     <td><input type="number" class="atom-charge" value="${charge.toFixed(3)}" step="0.001"></td>
-    <td><button class="del-atom-btn" onclick="deleteAtomRow(this)" title="Remove">✕</button></td>
+    <td><button class="del-atom-btn" onclick="deleteAtomRow(this)" title="Remove"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button></td>
   `;
   tbody.appendChild(tr);
 }
