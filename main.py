@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Optional
 from zipfile import ZipFile
 
+import numpy as np
 import pandas as pd
 import porems as pms
 from fastapi import BackgroundTasks, FastAPI, HTTPException, UploadFile, File
@@ -66,6 +67,59 @@ _COV_RADII = {
     "F": 0.071, "Si": 0.111, "P": 0.106, "S": 0.102,
     "Cl": 0.099, "Br": 0.114,
 }
+
+
+def _internal_coords(positions_nm: list, bonds: list) -> list:
+    """Return PoreMS-style internal coords (bond_to, r, theta, phi) for each atom."""
+    n = len(positions_nm)
+    pos = [np.asarray(p, dtype=float) for p in positions_nm]
+
+    # Parent = bonded neighbour with the lowest index
+    parents: list[int] = [-1] * n
+    for i in range(1, n):
+        cands = [min(a, b) for a, b in bonds if max(a, b) == i and min(a, b) < i]
+        parents[i] = min(cands) if cands else i - 1
+
+    result = []
+    for i in range(n):
+        pi = parents[i]
+        if i == 0 or pi < 0:
+            result.append({"bond_to": None, "r": None, "theta": None, "phi": None})
+            continue
+
+        v = pos[i] - pos[pi]
+        r = float(np.linalg.norm(v))
+
+        gpi = parents[pi]
+        if gpi < 0:
+            result.append({"bond_to": pi, "r": round(r, 4), "theta": 0.0, "phi": 0.0})
+            continue
+
+        w = pos[pi] - pos[gpi]
+        wn = float(np.linalg.norm(w))
+        cos_t = float(np.clip(np.dot(w / wn, v / (r or 1)), -1, 1))
+        theta = float(np.degrees(np.arccos(cos_t)))
+
+        # Dihedral phi using great-grandparent
+        ggpi = parents[gpi]
+        phi = 0.0
+        if ggpi >= 0:
+            b1 = pos[gpi]  - pos[ggpi]
+            b2 = pos[pi]   - pos[gpi]
+            b3 = pos[i]    - pos[pi]
+            n1 = np.cross(b1, b2)
+            n2 = np.cross(b2, b3)
+            n1n, n2n = np.linalg.norm(n1), np.linalg.norm(n2)
+            if n1n > 1e-8 and n2n > 1e-8:
+                n1 /= n1n
+                n2 /= n2n
+                b2u = b2 / (np.linalg.norm(b2) + 1e-12)
+                m1 = np.cross(n1, b2u)
+                phi = float(np.degrees(np.arctan2(np.dot(m1, n2), np.dot(n1, n2))))
+
+        result.append({"bond_to": pi, "r": round(r, 4), "theta": round(theta, 3), "phi": round(phi, 3)})
+
+    return result
 
 
 def _atoms_and_bonds(mol: pms.Molecule, known_bonds: list | None = None) -> dict:
@@ -258,7 +312,10 @@ async def molecule_template(name: str, length: int = 4, pos: int = 2):
             mol = pms.gen.ketone(length, pos)
         else:
             raise HTTPException(400, f"Unknown template: {name}")
-        return _atoms_and_bonds(mol)
+        data = _atoms_and_bonds(mol)
+        positions_nm = [np.array([v / 10 for v in a["pos"]]) for a in data["atoms"]]
+        data["internal"] = _internal_coords(positions_nm, data["bonds"])
+        return data
     except HTTPException:
         raise
     except Exception as exc:

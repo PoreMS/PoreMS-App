@@ -1,7 +1,5 @@
 // ── Constants ─────────────────────────────────────────────────────────────────
-// Si charge in silica grid (grid.itp: CHARGESI = 1.28).
-// Each molecule bonds via one of Si's four bonds → correction = 1.28 / 4.
-const SILANOL_CORRECTION = 1.28 / 4; // = 0.32 e
+const CHARGE_NEUTRAL_THRESHOLD = 0.05; // |total charge| below this = neutral
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
@@ -527,21 +525,18 @@ window.loadPresetAtoms = function(preset) {
     .then(data => {
       showCanvasStatus(`${name} · ${data.atoms.length} atoms`);
 
-      // Populate atom table: bond lengths from real positions, angles default to 0
+      // Populate atom table using internal coordinates returned by API
       const tableAtoms = data.atoms.map((a, i) => {
-        if (i === 0) {
-          return { type: a.type, bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null, charge: 0 };
-        }
-        const parentBond = data.bonds.find(([x, y]) => (y === i && x < i) || (x === i && y < i));
-        const parentIdx  = parentBond
-          ? (parentBond[0] === i ? parentBond[1] : parentBond[0])
-          : i - 1;
-        const p = data.atoms[parentIdx];
-        const dx = (a.pos[0] - p.pos[0]) / 10;  // Å → nm
-        const dy = (a.pos[1] - p.pos[1]) / 10;
-        const dz = (a.pos[2] - p.pos[2]) / 10;
-        const r  = parseFloat(Math.sqrt(dx*dx + dy*dy + dz*dz).toFixed(4));
-        return { type: a.type, bond_to: parentIdx, pos: null, r, theta: 0, phi: 0, charge: 0 };
+        const ic = data.internal?.[i];
+        return {
+          type:    a.type,
+          bond_to: ic?.bond_to ?? null,
+          pos:     ic?.bond_to == null ? [0, 0, 0] : null,
+          r:       ic?.r    ?? null,
+          theta:   ic?.theta ?? 0,
+          phi:     ic?.phi   ?? 0,
+          charge:  0,
+        };
       });
 
       setAtomTable(tableAtoms);
@@ -700,8 +695,8 @@ function updateChargeDisplay() {
     return;
   }
 
-  if (note) note.textContent = '· Expected: −0.320 e';
-  const neutral = Math.abs(total + SILANOL_CORRECTION) < 0.05;
+  if (note) note.textContent = '· Expected: 0 e';
+  const neutral = Math.abs(total) < CHARGE_NEUTRAL_THRESHOLD;
   el.style.color = neutral ? '#4caf50' : '#FFB300';
   warn.classList.toggle('show', !neutral);
 }
