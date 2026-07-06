@@ -1,3 +1,8 @@
+// ── Constants ─────────────────────────────────────────────────────────────────
+// Si charge in silica grid (grid.itp: CHARGESI = 1.28).
+// Each molecule bonds via one of Si's four bonds → correction = 1.28 / 4.
+const SILANOL_CORRECTION = 1.28 / 4; // = 0.32 e
+
 // ── State ─────────────────────────────────────────────────────────────────────
 
 const S = {
@@ -17,6 +22,13 @@ const S = {
 };
 
 let attIdSeq = 0;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function debounce(fn, ms) {
+  let t;
+  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
 
 // ── Step navigation ───────────────────────────────────────────────────────────
 
@@ -116,7 +128,7 @@ window.openEditorFor = function(id) {
 };
 
 function renderAttachments() {
-  const list = document.getElementById('attachment-list');
+  const list  = document.getElementById('attachment-list');
   const empty = document.getElementById('attachment-empty');
 
   if (S.attachments.length === 0) {
@@ -355,20 +367,49 @@ function showGenError(msg) {
 
 // ── Molecule Editor ───────────────────────────────────────────────────────────
 
-let editorAttId = null;
-let viewer3d    = null;
-let pickMode    = null;   // 'mount' | 'axis0' | 'axis1' | null
-let pendingPreview = false;
+let editorAttId    = null;
+let viewer3d       = null;
+let pickMode       = null;   // 'mount' | 'axis0' | 'axis1' | null
+let _currentAtoms  = [];     // last-rendered atom array (for arrow / GRO export)
 
-document.getElementById('editor-panel').addEventListener('shown.bs.offcanvas', () => {
-  initViewerIfNeeded();
-  if (pendingPreview) { pendingPreview = false; previewMolecule(); }
-});
+const _debouncedPreview = debounce(_triggerPreview, 280);
+
+// Live-update: atom table changes
+document.getElementById('atom-tbody').addEventListener('input', _debouncedPreview);
+
+// Live-update: preset param changes
+document.getElementById('pp-length').addEventListener('input', _debouncedPreview);
+document.getElementById('pp-pos').addEventListener('input',    _debouncedPreview);
+
+// Mount / axis changes → re-highlight + arrow + bracket
+document.getElementById('ed-mount').addEventListener('input',  _onAxisInput);
+document.getElementById('ed-axis0').addEventListener('input',  _onAxisInput);
+document.getElementById('ed-axis1').addEventListener('input',  _onAxisInput);
+
+function _onAxisInput() {
+  updateAxisDisplay();
+  if (viewer3d && _currentAtoms.length) {
+    _applyStyles();
+    _drawAxisArrow();
+    viewer3d.render();
+  }
+  updateChargeDisplay();
+}
+
+function _triggerPreview() {
+  const activeBtn = document.querySelector('.preset-btn.active');
+  const preset    = activeBtn?.dataset.preset;
+  if (preset && preset !== 'custom') {
+    loadPresetAtoms(preset);
+  } else {
+    previewMolecule();
+  }
+}
 
 function openEditor(att) {
   editorAttId = att.id;
   document.getElementById('editor-mol-label').textContent =
-    att.mol_type === 'custom' ? 'Custom molecule' : att.mol_type.toUpperCase();
+    `— Attachment #${att.id} (${att.mol_type})`;
 
   const atoms = att.atoms.length > 0 ? att.atoms : defaultAtoms(att.mol_type);
   setAtomTable(atoms);
@@ -382,28 +423,38 @@ function openEditor(att) {
   });
   syncPresetParamsUI(att.mol_type, att.length, att.pos_k);
   setPickMode(null);
+  updateAxisDisplay();
+  updateChargeDisplay();
 
-  pendingPreview = true;
-  bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('editor-panel')).show();
+  const card = document.getElementById('editor-card');
+  card.classList.add('visible');
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  // Give the browser one frame to paint the card, then init viewer + preview
+  setTimeout(() => {
+    initViewerIfNeeded();
+    if (viewer3d) viewer3d.resize();
+    _triggerPreview();
+  }, 60);
 }
 
 function defaultAtoms(mol_type) {
   if (mol_type === 'custom')
-    return [{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null }];
+    return [{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null, charge: 0 }];
   return [];
 }
 
 window.closeEditor = function() {
   setPickMode(null);
-  bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('editor-panel')).hide();
+  document.getElementById('editor-card').classList.remove('visible');
 };
 
 window.saveEditor = function() {
   const att = S.attachments.find(a => a.id === editorAttId);
   if (att) {
     const activeBtn = document.querySelector('.preset-btn.active');
-    const preset = activeBtn?.dataset.preset || att.mol_type;
-    att.mol_type = preset;
+    const preset    = activeBtn?.dataset.preset || att.mol_type;
+    att.mol_type    = preset;
     if (['alkane','alcohol','ketone'].includes(preset)) {
       att.length = parseInt(document.getElementById('pp-length').value) || 4;
       if (preset === 'ketone') att.pos_k = parseInt(document.getElementById('pp-pos').value) || 2;
@@ -458,7 +509,7 @@ window.loadPresetAtoms = function(preset) {
   const pos    = parseInt(document.getElementById('pp-pos').value) || 2;
 
   if (name === 'custom') {
-    setAtomTable([{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null }]);
+    setAtomTable([{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null, charge: 0 }]);
     return;
   }
 
@@ -471,32 +522,92 @@ window.loadPresetAtoms = function(preset) {
     .catch(() => showCanvasStatus('Error loading preset'));
 };
 
+// ── GRO file upload ───────────────────────────────────────────────────────────
+
+window.loadGroFile = function(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  fetch('/api/molecule/from-gro', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+      setAtomTable(data.atoms);
+      showCanvasStatus(`Loaded ${file.name} · ${data.atoms.length} atoms`);
+      // Switch to custom preset
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      document.querySelector('.preset-btn[data-preset="custom"]').classList.add('active');
+      document.getElementById('preset-params').classList.add('hidden');
+      previewMolecule();
+    })
+    .catch(err => showCanvasStatus(`Error: ${err.message}`));
+  input.value = '';  // allow re-upload of same file
+};
+
+// ── GRO file download ─────────────────────────────────────────────────────────
+
+window.downloadMoleculeGro = function() {
+  const att = S.attachments.find(a => a.id === editorAttId);
+  if (!att) return;
+
+  const activeBtn = document.querySelector('.preset-btn.active');
+  const preset    = activeBtn?.dataset.preset || att.mol_type;
+  const payload   = {
+    mol_type: preset,
+    length:   parseInt(document.getElementById('pp-length').value) || 4,
+    pos_k:    parseInt(document.getElementById('pp-pos').value) || 2,
+    atoms:    preset === 'custom' ? readAtomTable() : [],
+    mount: 0, axis: [0,1], amount: 100, inp: 'num', surface: 'in',
+  };
+
+  fetch('/api/molecule/gro', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  .then(async r => {
+    const blob = await r.blob();
+    const cd   = r.headers.get('content-disposition') || '';
+    const name = (cd.match(/filename="([^"]+)"/) || [])[1] || 'molecule.gro';
+    const url  = URL.createObjectURL(blob);
+    const a    = Object.assign(document.createElement('a'), { href: url, download: name });
+    a.click();
+    URL.revokeObjectURL(url);
+  })
+  .catch(err => showCanvasStatus(`GRO error: ${err.message}`));
+};
+
 // ── Atom table ────────────────────────────────────────────────────────────────
 
 window.addAtomRow = function() {
   const tbody = document.getElementById('atom-tbody');
-  const idx = tbody.rows.length;
-  appendAtomRow({ type: 'C', bond_to: Math.max(0, idx - 1), pos: null, r: 0.153, theta: 30, phi: 0 }, idx);
+  const idx   = tbody.rows.length;
+  appendAtomRow({ type: 'C', bond_to: Math.max(0, idx-1), pos: null, r: 0.1530, theta: 30.0, phi: 0.0, charge: 0 }, idx);
+  updateChargeDisplay();
 };
 
 window.deleteAtomRow = function(btn) {
   btn.closest('tr').remove();
   renumberAtomTable();
+  updateChargeDisplay();
+  _debouncedPreview();
 };
 
 function appendAtomRow(atom, idx) {
-  const tbody = document.getElementById('atom-tbody');
+  const tbody   = document.getElementById('atom-tbody');
   const isFirst = idx === 0;
-  const tr = document.createElement('tr');
+  const tr      = document.createElement('tr');
+  const charge  = atom.charge ?? 0;
   tr.innerHTML = `
     <td class="idx-cell">${idx}</td>
-    <td><input type="text" class="atom-type" value="${atom.type || 'C'}" maxlength="3"></td>
+    <td><input type="text"   class="atom-type"   value="${atom.type || 'C'}" maxlength="3"></td>
     <td>${isFirst
-      ? `<span style="color:var(--muted);font-size:11px;padding:0 4px">—</span>`
+      ? `<span style="font-size:11px;padding:0 4px;color:#637a96">—</span>`
       : `<input type="number" class="atom-bondto" value="${atom.bond_to ?? Math.max(0,idx-1)}" min="0" max="${idx-1}">`}</td>
-    <td>${isFirst ? '—' : `<input type="number" class="atom-r" value="${atom.r ?? 0.153}" step="0.001" min="0">`}</td>
-    <td>${isFirst ? '—' : `<input type="number" class="atom-angle" value="${atom.theta ?? 0}" step="5">`}</td>
-    <td>${isFirst ? '—' : `<input type="number" class="atom-angle" value="${atom.phi ?? 0}" step="15">`}</td>
+    <td>${isFirst ? '—' : `<input type="number" class="atom-r"     value="${(atom.r ?? 0.1530).toFixed(4)}" step="0.0001" min="0">`}</td>
+    <td>${isFirst ? '—' : `<input type="number" class="atom-angle" value="${(atom.theta ?? 0).toFixed(3)}" step="0.001">`}</td>
+    <td>${isFirst ? '—' : `<input type="number" class="atom-angle" value="${(atom.phi ?? 0).toFixed(3)}" step="0.001">`}</td>
+    <td><input type="number" class="atom-charge" value="${charge.toFixed(3)}" step="0.001"></td>
     <td><button class="del-atom-btn" onclick="deleteAtomRow(this)" title="Remove">✕</button></td>
   `;
   tbody.appendChild(tr);
@@ -505,6 +616,7 @@ function appendAtomRow(atom, idx) {
 function setAtomTable(atoms) {
   document.getElementById('atom-tbody').innerHTML = '';
   atoms.forEach((atom, i) => appendAtomRow(atom, i));
+  updateChargeDisplay();
 }
 
 function renumberAtomTable() {
@@ -516,9 +628,10 @@ function renumberAtomTable() {
 function readAtomTable() {
   const atoms = [];
   document.querySelectorAll('#atom-tbody tr').forEach((tr, i) => {
-    const type = tr.querySelector('.atom-type').value.trim() || 'C';
+    const type   = tr.querySelector('.atom-type').value.trim() || 'C';
+    const charge = parseFloat(tr.querySelector('.atom-charge')?.value) || 0;
     if (i === 0) {
-      atoms.push({ type, bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null });
+      atoms.push({ type, bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null, charge });
     } else {
       const bondTo = parseInt(tr.querySelector('.atom-bondto')?.value) ?? i - 1;
       const r      = parseFloat(tr.querySelectorAll('input[type=number]')[1]?.value) || 0.153;
@@ -527,13 +640,33 @@ function readAtomTable() {
         type, bond_to: bondTo, pos: null, r,
         theta: parseFloat(angles[0]?.value) || 0,
         phi:   parseFloat(angles[1]?.value) || 0,
+        charge,
       });
     }
   });
   return atoms;
 }
 
-// ── Molecule preview ──────────────────────────────────────────────────────────
+// ── Charge display ────────────────────────────────────────────────────────────
+
+function updateChargeDisplay() {
+  let total = 0;
+  document.querySelectorAll('#atom-tbody .atom-charge').forEach(inp => {
+    total += parseFloat(inp.value) || 0;
+  });
+
+  const el   = document.getElementById('charge-total');
+  const warn = document.getElementById('charge-warn');
+  el.textContent = `${total >= 0 ? '+' : ''}${total.toFixed(3)} e`;
+
+  // Molecule should cancel the surface Si's per-bond contribution (+0.32)
+  // so the expected molecule charge is −0.32 e
+  const neutral = Math.abs(total + SILANOL_CORRECTION) < 0.05;
+  el.style.color = neutral ? '#4caf50' : '#FFB300';
+  warn.classList.toggle('show', !neutral);
+}
+
+// ── Molecule preview (manual trigger) ────────────────────────────────────────
 
 window.previewMolecule = function() {
   const activeBtn = document.querySelector('.preset-btn.active');
@@ -563,6 +696,14 @@ function showCanvasStatus(msg) {
   setTimeout(() => el.classList.remove('show'), 2500);
 }
 
+// ── Axis display ──────────────────────────────────────────────────────────────
+
+function updateAxisDisplay() {
+  const a0 = parseInt(document.getElementById('ed-axis0').value) || 0;
+  const a1 = parseInt(document.getElementById('ed-axis1').value) || 1;
+  document.getElementById('axis-display').textContent = `[${a0}, ${a1}]`;
+}
+
 // ── 3Dmol viewer ──────────────────────────────────────────────────────────────
 
 function initViewerIfNeeded() {
@@ -575,25 +716,28 @@ function initViewerIfNeeded() {
 
 function renderMolecule(atoms, bonds) {
   if (!viewer3d) return;
+  _currentAtoms = atoms;
   viewer3d.clear();
   if (atoms.length === 0) { viewer3d.render(); return; }
 
-  // Build XYZ string — positions already in Å from backend
+  // Build XYZ string — backend already gives positions in Å (×10 from nm)
   const lines = [`${atoms.length}`, 'mol'];
   atoms.forEach(a => lines.push(`${a.type}  ${a.pos[0].toFixed(4)}  ${a.pos[1].toFixed(4)}  ${a.pos[2].toFixed(4)}`));
   viewer3d.addModel(lines.join('\n'), 'xyz');
 
   _applyStyles();
+  _drawAxisArrow();
 
   viewer3d.setClickable({}, true, function(atom) {
     if (pickMode === null) return;
-    // 3Dmol assigns serial = index (0-based) for XYZ format
     const idx = atom.serial;
     if (pickMode === 'mount') document.getElementById('ed-mount').value = idx;
     if (pickMode === 'axis0') document.getElementById('ed-axis0').value = idx;
     if (pickMode === 'axis1') document.getElementById('ed-axis1').value = idx;
     setPickMode(null);
+    updateAxisDisplay();
     _applyStyles();
+    _drawAxisArrow();
     viewer3d.render();
   });
 
@@ -607,19 +751,14 @@ function _applyStyles() {
   const axis0 = parseInt(document.getElementById('ed-axis0').value) || 0;
   const axis1 = parseInt(document.getElementById('ed-axis1').value) || 1;
 
-  // Default: CPK colours, sphere-and-stick
   viewer3d.setStyle({}, {
     sphere: { colorscheme: 'Jmol', scale: 0.25 },
     stick:  { colorscheme: 'Jmol', radius: 0.08 },
   });
-
-  // Mount atom — gold
   viewer3d.setStyle({ serial: mount }, {
     sphere: { color: '#FFD600', scale: 0.35 },
     stick:  { colorscheme: 'Jmol', radius: 0.08 },
   });
-
-  // Axis atoms — cyan (skip if same as mount)
   const seen = new Set([mount]);
   [axis0, axis1].forEach(idx => {
     if (seen.has(idx)) return;
@@ -631,6 +770,25 @@ function _applyStyles() {
   });
 }
 
+function _drawAxisArrow() {
+  if (!viewer3d || _currentAtoms.length === 0) return;
+  const axis0 = parseInt(document.getElementById('ed-axis0').value) || 0;
+  const axis1 = parseInt(document.getElementById('ed-axis1').value) || 1;
+  if (axis0 >= _currentAtoms.length || axis1 >= _currentAtoms.length || axis0 === axis1) return;
+
+  viewer3d.removeAllShapes();
+  const a0 = _currentAtoms[axis0];
+  const a1 = _currentAtoms[axis1];
+  viewer3d.addArrow({
+    start:       { x: a0.pos[0], y: a0.pos[1], z: a0.pos[2] },
+    end:         { x: a1.pos[0], y: a1.pos[1], z: a1.pos[2] },
+    radius:      0.06,
+    radiusRatio: 2.2,
+    mid:         0.75,
+    color:       '#FF9800',
+  });
+}
+
 // ── Pick mode ─────────────────────────────────────────────────────────────────
 
 window.startPick = function(mode) {
@@ -638,12 +796,9 @@ window.startPick = function(mode) {
   ['mount', 'axis0', 'axis1'].forEach(m => {
     document.getElementById(`pick-${m}`)?.classList.toggle('picking', m === mode);
   });
-  const hint = document.querySelector('.canvas-hint');
-  if (hint) {
-    const label = { mount: 'mount point', axis0: 'axis atom 1', axis1: 'axis atom 2' }[mode];
-    hint.textContent = `Click an atom to set ${label}`;
-    hint.classList.add('pick-active');
-  }
+  const hint  = document.querySelector('.canvas-hint');
+  const label = { mount: 'mount point', axis0: 'axis atom 1', axis1: 'axis atom 2' }[mode];
+  if (hint) { hint.textContent = `Click an atom to set ${label}`; hint.classList.add('pick-active'); }
 };
 
 function setPickMode(mode) {
@@ -652,8 +807,5 @@ function setPickMode(mode) {
     document.getElementById(`pick-${m}`)?.classList.remove('picking');
   });
   const hint = document.querySelector('.canvas-hint');
-  if (hint) {
-    hint.textContent = 'Scroll · Drag · Click atom to pick';
-    hint.classList.remove('pick-active');
-  }
+  if (hint) { hint.textContent = 'Scroll · Drag · Click atom to pick'; hint.classList.remove('pick-active'); }
 }

@@ -1,4 +1,5 @@
 import math
+import re
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -6,8 +7,8 @@ from zipfile import ZipFile
 
 import pandas as pd
 import porems as pms
-from fastapi import BackgroundTasks, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import BackgroundTasks, FastAPI, HTTPException, UploadFile, File
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
@@ -120,6 +121,23 @@ def _build_molecule(a: AttachmentDef) -> pms.Molecule:
     raise ValueError(f"Unknown mol_type: {t}")
 
 
+def _mol_to_gro(mol: pms.Molecule) -> str:
+    n = mol.get_num()
+    lines = [mol.get_name(), f"{n:5d}"]
+    type_counts: dict[str, int] = {}
+    for i in range(n):
+        atype = mol.get_atom_type(i)
+        type_counts[atype] = type_counts.get(atype, 0) + 1
+        atom_name = f"{atype}{type_counts[atype]}"
+        p = mol.pos(i)
+        lines.append(
+            f"{1:5d}{mol.get_short():<5s}{atom_name:>5s}{i+1:5d}"
+            f"{float(p[0]):8.3f}{float(p[1]):8.3f}{float(p[2]):8.3f}"
+        )
+    lines.append("   10.00000  10.00000  10.00000")
+    return "\n".join(lines) + "\n"
+
+
 def _run_generation(job_id: str, req: GenerateRequest) -> None:
     job = JOBS[job_id]
     job_dir = TEMP_DIR / job_id
@@ -181,6 +199,11 @@ def _run_generation(job_id: str, req: GenerateRequest) -> None:
         with ZipFile(str(zip_path), "w") as zf:
             for fp in pore_dir.iterdir():
                 zf.write(str(fp), fp.name)
+            # GRO file for each custom attachment molecule
+            for idx, att in enumerate(req.attachments):
+                mol = _build_molecule(att)
+                gro_name = f"molecule_{idx+1}_{att.mol_type}.gro"
+                zf.writestr(gro_name, _mol_to_gro(mol))
 
         job["progress"] = 100
         job["status"] = "done"
@@ -264,3 +287,46 @@ async def download(job_id: str):
     if not job or job.get("status") != "done":
         raise HTTPException(404, "Not ready")
     return FileResponse(job["zip"], filename="pore.zip", media_type="application/zip")
+
+
+@app.post("/api/molecule/gro")
+async def molecule_gro(att: AttachmentDef):
+    try:
+        mol = _build_molecule(att)
+        filename = f"{mol.get_short().lower()}.gro"
+        return PlainTextResponse(
+            _mol_to_gro(mol),
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except Exception as exc:
+        raise HTTPException(422, detail=str(exc))
+
+
+@app.post("/api/molecule/from-gro")
+async def gro_to_atoms(file: UploadFile = File(...)):
+    try:
+        text = (await file.read()).decode("utf-8")
+        lines = text.strip().splitlines()
+        n = int(lines[1].strip())
+        atoms = []
+        for line in lines[2: 2 + n]:
+            # GRO column layout: resnum(5) resname(5) atomname(5) atomnum(5) x(8.3f) y(8.3f) z(8.3f)
+            atom_name = line[10:15].strip()
+            x = float(line[20:28])
+            y = float(line[28:36])
+            z = float(line[36:44])
+            elem = re.sub(r"[^A-Za-z]", "", atom_name) or "C"
+            # Capitalise first letter only (e.g. "SI" → "Si")
+            elem = elem[0].upper() + elem[1:].lower() if len(elem) > 1 else elem.upper()
+            atoms.append({"type": elem, "bond_to": None, "pos": [x, y, z],
+                          "r": None, "theta": None, "phi": None, "charge": 0.0})
+        # Shift origin to first atom
+        if atoms:
+            ox, oy, oz = atoms[0]["pos"]
+            for a in atoms:
+                a["pos"] = [round(a["pos"][0] - ox, 6),
+                             round(a["pos"][1] - oy, 6),
+                             round(a["pos"][2] - oz, 6)]
+        return {"atoms": atoms}
+    except Exception as exc:
+        raise HTTPException(422, detail=str(exc))
