@@ -104,17 +104,17 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 #editor-card.visible { display: block; }
 .editor-header { padding: 10px 14px; border-bottom: 1px solid #1e2d47; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .editor-header-left { display: flex; align-items: center; gap: 10px; }
-.editor-body { display: flex; overflow: hidden; min-height: 0; }
+.editor-body { display: flex; overflow: hidden; min-height: 420px; }
 .editor-left {
-  width: 340px; flex-shrink: 0;
+  width: 440px; flex-shrink: 0;
   display: flex; flex-direction: column;
   border-right: 1px solid #1e2d47; overflow: hidden;
 }
-@media (max-width: 768px) {
-  .editor-body { flex-direction: column; }
+@media (max-width: 820px) {
+  .editor-body { flex-direction: column; min-height: 0; }
   .editor-left { width: 100%; border-right: none; border-bottom: 1px solid #1e2d47; max-height: 55vh; overflow-y: auto; }
 }
-.editor-right { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 360px; }
+.editor-right { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 420px; }
 .editor-presets { padding: 8px 14px; border-bottom: 1px solid #1e2d47; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .preset-btn { padding: 3px 9px; font-size: 11px; font-weight: 600; border: 1px solid #1e2d47; border-radius: 4px; background: transparent; color: #637a96; cursor: pointer; transition: all .18s; }
 .preset-btn:hover  { border-color: #1976D2; color: #90CAF9; }
@@ -126,11 +126,11 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 .atom-table th { text-align: left; padding: 4px; color: #637a96; font-size: 10px; text-transform: uppercase; border-bottom: 1px solid #1e2d47; position: sticky; top: 0; background: #0f1623; }
 .atom-table td { padding: 3px 2px; vertical-align: middle; }
 .atom-table input { padding: 4px 6px !important; font-size: 12px !important; }
-.atom-table input.atom-type   { width: 44px; }
-.atom-table input.atom-bondto { width: 36px; }
-.atom-table input.atom-r      { width: 72px; }
-.atom-table input.atom-angle  { width: 62px; }
-.atom-table input.atom-charge { width: 58px; }
+.atom-table input.atom-type   { width: 46px; }
+.atom-table input.atom-bondto { width: 38px; }
+.atom-table input.atom-r      { width: 80px; }
+.atom-table input.atom-angle  { width: 70px; }
+.atom-table input.atom-charge { width: 64px; }
 .idx-cell { width: 20px; color: #637a96; font-size: 11px; text-align: center; }
 .del-atom-btn { width: 20px; height: 20px; border-radius: 3px; background: transparent; border: none; color: #637a96; cursor: pointer; font-size: 14px; line-height: 1; }
 .del-atom-btn:hover { color: #ef5350; }
@@ -139,10 +139,10 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 .charge-bar .charge-val { font-weight: 700; font-family: monospace; }
 .charge-warn { color: #FFB300; display: none; }
 .charge-warn.show { display: inline; }
-.editor-mount-row { padding: 8px 14px; border-top: 1px solid #1e2d47; display: flex; gap: 8px; }
-.editor-mount-row .field { flex: 1; }
+.editor-mount-row { padding: 8px 14px; border-top: 1px solid #1e2d47; display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.editor-mount-row .field { flex: 1; min-width: 80px; }
 .editor-mount-row .field .d-flex { align-items: center; }
-.axis-bracket { padding: 4px 14px 6px; font-size: 11px; color: #637a96; border-top: 1px solid #1e2d47; }
+.axis-bracket { font-size: 11px; color: #637a96; }
 .axis-bracket code { color: #90CAF9; font-size: 11px; }
 .pick-btn { flex-shrink: 0; padding: 0 6px; height: 31px; border: 1px solid #1e2d47; border-radius: 4px; background: transparent; color: #637a96; cursor: pointer; transition: all .18s; display: flex; align-items: center; }
 .pick-btn:hover { border-color: #1976D2; color: #90CAF9; }
@@ -448,35 +448,38 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
         <div class="canvas-status" id="canvas-status"></div>
       </div>
 
+      <!-- Preset row — full width -->
+      <div class="editor-presets">
+        <span class="text-secondary me-1" style="font-size:11px">Preset:</span>
+        <button class="preset-btn" data-preset="tms">TMS</button>
+        <button class="preset-btn" data-preset="silanol">Silanol</button>
+        <button class="preset-btn" data-preset="alkane">Alkane</button>
+        <button class="preset-btn" data-preset="alcohol">Alcohol</button>
+        <button class="preset-btn" data-preset="ketone">Ketone</button>
+        <button class="preset-btn" data-preset="custom">Custom</button>
+        <label class="upload-gro-label" title="Load atoms from a .gro file">
+          ↑ .gro
+          <input type="file" accept=".gro" hidden id="gro-upload-input" onchange="loadGroFile(this)">
+        </label>
+      </div>
+
+      <!-- Preset chain-length params — full width, shown for alkane/alcohol/ketone -->
+      <div id="preset-params" class="hidden px-3 py-2 d-flex gap-2 align-items-end" style="border-bottom:1px solid #1e2d47">
+        <div class="field" id="pp-length-wrap">
+          <label>Length (n)</label>
+          <input type="number" class="form-control form-control-sm" id="pp-length" value="4" min="1" max="20" style="width:70px">
+        </div>
+        <div class="field hidden" id="pp-pos-wrap">
+          <label>Keto pos</label>
+          <input type="number" class="form-control form-control-sm" id="pp-pos" value="2" min="1" max="20" style="width:60px">
+        </div>
+        <button class="btn btn-outline-secondary btn-sm" onclick="loadPresetAtoms()">Reload</button>
+      </div>
+
+      <!-- Main two-column body: atom table | 3D viewer -->
       <div class="editor-body">
-        <!-- ── Left panel ── -->
+        <!-- Left: atom table only -->
         <div class="editor-left">
-          <div class="editor-presets">
-            <span class="text-secondary me-1" style="font-size:11px">Preset:</span>
-            <button class="preset-btn" data-preset="tms">TMS</button>
-            <button class="preset-btn" data-preset="silanol">Silanol</button>
-            <button class="preset-btn" data-preset="alkane">Alkane</button>
-            <button class="preset-btn" data-preset="alcohol">Alcohol</button>
-            <button class="preset-btn" data-preset="ketone">Ketone</button>
-            <button class="preset-btn" data-preset="custom">Custom</button>
-            <label class="upload-gro-label" title="Load atoms from a .gro file">
-              ↑ .gro
-              <input type="file" accept=".gro" hidden id="gro-upload-input" onchange="loadGroFile(this)">
-            </label>
-          </div>
-
-          <div id="preset-params" class="hidden px-3 py-2 d-flex gap-2 align-items-end" style="border-bottom:1px solid #1e2d47">
-            <div class="field" id="pp-length-wrap">
-              <label>Length (n)</label>
-              <input type="number" class="form-control form-control-sm" id="pp-length" value="4" min="1" max="20" style="width:70px">
-            </div>
-            <div class="field hidden" id="pp-pos-wrap">
-              <label>Keto pos</label>
-              <input type="number" class="form-control form-control-sm" id="pp-pos" value="2" min="1" max="20" style="width:60px">
-            </div>
-            <button class="btn btn-outline-secondary btn-sm" onclick="loadPresetAtoms()">Load</button>
-          </div>
-
           <div class="atom-table-wrap">
             <table class="atom-table">
               <thead>
@@ -488,57 +491,15 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
               <tbody id="atom-tbody"></tbody>
             </table>
           </div>
-
-          <div class="charge-bar">
-            <span class="text-secondary">Total charge:</span>
-            <span class="charge-val" id="charge-total">0.000 e</span>
-            <span class="text-secondary">· Expected: −0.320 e</span>
-            <span class="charge-warn" id="charge-warn">⚠ Not neutral at surface</span>
-          </div>
-
           <div class="add-atom-row">
             <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onclick="addAtomRow()">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
               Add Atom
             </button>
           </div>
-
-          <div class="editor-mount-row">
-            <div class="field">
-              <label>Mount <span style="color:#FFD600;font-size:9px">●</span></label>
-              <div class="d-flex gap-1">
-                <input type="number" class="form-control form-control-sm" id="ed-mount" value="0" min="0">
-                <button class="pick-btn" id="pick-mount" onclick="startPick('mount')" title="Click atom in viewer">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
-                </button>
-              </div>
-            </div>
-            <div class="field">
-              <label>Axis 1 <span style="color:#00BCD4;font-size:9px">●</span></label>
-              <div class="d-flex gap-1">
-                <input type="number" class="form-control form-control-sm" id="ed-axis0" value="0" min="0">
-                <button class="pick-btn" id="pick-axis0" onclick="startPick('axis0')" title="Click atom in viewer">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
-                </button>
-              </div>
-            </div>
-            <div class="field">
-              <label>Axis 2 <span style="color:#00BCD4;font-size:9px">●</span></label>
-              <div class="d-flex gap-1">
-                <input type="number" class="form-control form-control-sm" id="ed-axis1" value="1" min="0">
-                <button class="pick-btn" id="pick-axis1" onclick="startPick('axis1')" title="Click atom in viewer">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div class="axis-bracket">
-            Axis vector: <code id="axis-display">[0, 1]</code>
-          </div>
         </div><!-- .editor-left -->
 
-        <!-- ── Right panel: 3D viewer ── -->
+        <!-- Right: 3D viewer -->
         <div class="editor-right">
           <div class="canvas-wrap">
             <div id="mol-viewer"></div>
@@ -546,6 +507,48 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
           </div>
         </div>
       </div><!-- .editor-body -->
+
+      <!-- Charge bar — full width, below the split -->
+      <div class="charge-bar">
+        <span class="text-secondary">Total charge:</span>
+        <span class="charge-val" id="charge-total">+0.000 e</span>
+        <span class="text-secondary charge-note" id="charge-note">· Expected: −0.320 e</span>
+        <span class="charge-warn" id="charge-warn">⚠ Not neutral at surface</span>
+      </div>
+
+      <!-- Mount / Axis row — full width -->
+      <div class="editor-mount-row">
+        <div class="field">
+          <label>Mount <span style="color:#FFD600;font-size:9px">●</span></label>
+          <div class="d-flex gap-1">
+            <input type="number" class="form-control form-control-sm" id="ed-mount" value="0" min="0">
+            <button class="pick-btn" id="pick-mount" onclick="startPick('mount')" title="Click atom in viewer">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Axis 1 <span style="color:#00BCD4;font-size:9px">●</span></label>
+          <div class="d-flex gap-1">
+            <input type="number" class="form-control form-control-sm" id="ed-axis0" value="0" min="0">
+            <button class="pick-btn" id="pick-axis0" onclick="startPick('axis0')" title="Click atom in viewer">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Axis 2 <span style="color:#00BCD4;font-size:9px">●</span></label>
+          <div class="d-flex gap-1">
+            <input type="number" class="form-control form-control-sm" id="ed-axis1" value="1" min="0">
+            <button class="pick-btn" id="pick-axis1" onclick="startPick('axis1')" title="Click atom in viewer">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="axis-bracket" style="border-top:none;padding:0;align-self:flex-end;padding-bottom:2px">
+          Axis: <code id="axis-display">[0, 1]</code>
+        </div>
+      </div>
 
       <div class="editor-footer">
         <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onclick="downloadMoleculeGro()">

@@ -374,8 +374,17 @@ let _currentAtoms  = [];     // last-rendered atom array (for arrow / GRO export
 
 const _debouncedPreview = debounce(_triggerPreview, 280);
 
-// Live-update: atom table changes
-document.getElementById('atom-tbody').addEventListener('input', _debouncedPreview);
+// Live-update: atom table changes; auto-switch to custom if a preset was active
+document.getElementById('atom-tbody').addEventListener('input', () => {
+  const activeBtn = document.querySelector('.preset-btn.active');
+  if (activeBtn && activeBtn.dataset.preset !== 'custom') {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector('.preset-btn[data-preset="custom"]').classList.add('active');
+    document.getElementById('preset-params').classList.add('hidden');
+    updateChargeDisplay();
+  }
+  _debouncedPreview();
+});
 
 // Live-update: preset param changes
 document.getElementById('pp-length').addEventListener('input', _debouncedPreview);
@@ -478,10 +487,9 @@ document.querySelectorAll('.preset-btn').forEach(btn => {
     document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     syncPresetParamsUI(preset, 4, 2);
-    if (['alkane','alcohol','ketone'].includes(preset)) {
-      document.getElementById('preset-params').classList.remove('hidden');
+    if (preset === 'custom') {
+      updateChargeDisplay();
     } else {
-      document.getElementById('preset-params').classList.add('hidden');
       loadPresetAtoms(preset);
     }
   });
@@ -510,6 +518,7 @@ window.loadPresetAtoms = function(preset) {
 
   if (name === 'custom') {
     setAtomTable([{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null, charge: 0 }]);
+    updateChargeDisplay();
     return;
   }
 
@@ -517,7 +526,27 @@ window.loadPresetAtoms = function(preset) {
     .then(r => r.json())
     .then(data => {
       showCanvasStatus(`${name} · ${data.atoms.length} atoms`);
+
+      // Populate atom table: bond lengths from real positions, angles default to 0
+      const tableAtoms = data.atoms.map((a, i) => {
+        if (i === 0) {
+          return { type: a.type, bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null, charge: 0 };
+        }
+        const parentBond = data.bonds.find(([x, y]) => (y === i && x < i) || (x === i && y < i));
+        const parentIdx  = parentBond
+          ? (parentBond[0] === i ? parentBond[1] : parentBond[0])
+          : i - 1;
+        const p = data.atoms[parentIdx];
+        const dx = (a.pos[0] - p.pos[0]) / 10;  // Å → nm
+        const dy = (a.pos[1] - p.pos[1]) / 10;
+        const dz = (a.pos[2] - p.pos[2]) / 10;
+        const r  = parseFloat(Math.sqrt(dx*dx + dy*dy + dz*dz).toFixed(4));
+        return { type: a.type, bond_to: parentIdx, pos: null, r, theta: 0, phi: 0, charge: 0 };
+      });
+
+      setAtomTable(tableAtoms);
       renderMolecule(data.atoms, data.bonds);
+      updateChargeDisplay();
     })
     .catch(() => showCanvasStatus('Error loading preset'));
 };
@@ -657,10 +686,21 @@ function updateChargeDisplay() {
 
   const el   = document.getElementById('charge-total');
   const warn = document.getElementById('charge-warn');
+  const note = document.getElementById('charge-note');
   el.textContent = `${total >= 0 ? '+' : ''}${total.toFixed(3)} e`;
 
-  // Molecule should cancel the surface Si's per-bond contribution (+0.32)
-  // so the expected molecule charge is −0.32 e
+  const activeBtn = document.querySelector('.preset-btn.active');
+  const isCustom  = !activeBtn || activeBtn.dataset.preset === 'custom';
+
+  if (!isCustom) {
+    // Preset molecules: charges are defined by the force field
+    el.style.color = '#637a96';
+    warn.classList.remove('show');
+    if (note) note.textContent = '· Force field charges apply';
+    return;
+  }
+
+  if (note) note.textContent = '· Expected: −0.320 e';
   const neutral = Math.abs(total + SILANOL_CORRECTION) < 0.05;
   el.style.color = neutral ? '#4caf50' : '#FFB300';
   warn.classList.toggle('show', !neutral);
@@ -779,12 +819,22 @@ function _drawAxisArrow() {
   viewer3d.removeAllShapes();
   const a0 = _currentAtoms[axis0];
   const a1 = _currentAtoms[axis1];
+
+  // Unit vector along axis direction (positions are in Å)
+  const dx = a1.pos[0] - a0.pos[0];
+  const dy = a1.pos[1] - a0.pos[1];
+  const dz = a1.pos[2] - a0.pos[2];
+  const len = Math.sqrt(dx*dx + dy*dy + dz*dz) || 1;
+  const nx = dx / len, ny = dy / len, nz = dz / len;
+
+  // Extend 4 Å beyond a1 to show the attachment direction clearly
+  const EXTEND = 4.0;
   viewer3d.addArrow({
     start:       { x: a0.pos[0], y: a0.pos[1], z: a0.pos[2] },
-    end:         { x: a1.pos[0], y: a1.pos[1], z: a1.pos[2] },
-    radius:      0.06,
-    radiusRatio: 2.2,
-    mid:         0.75,
+    end:         { x: a1.pos[0] + nx * EXTEND, y: a1.pos[1] + ny * EXTEND, z: a1.pos[2] + nz * EXTEND },
+    radius:      0.07,
+    radiusRatio: 2.0,
+    mid:         0.88,
     color:       '#FF9800',
   });
 }
