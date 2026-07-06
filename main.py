@@ -196,7 +196,12 @@ def _run_generation(job_id: str, req: GenerateRequest) -> None:
 
 @app.get("/")
 async def index(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request, "index.html")
+
+
+@app.get("/.well-known/appspecific/com.chrome.devtools.json")
+async def devtools_json():
+    return {}
 
 
 @app.post("/api/molecule/preview")

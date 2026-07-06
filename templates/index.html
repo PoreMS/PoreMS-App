@@ -156,10 +156,24 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 .add-atom-row  { padding: 8px 14px; border-top: 1px solid #1e2d47; }
 .editor-mount-row { padding: 8px 14px; border-top: 1px solid #1e2d47; display: flex; gap: 8px; }
 .editor-mount-row .field { flex: 1; }
-.canvas-wrap { flex: 1; position: relative; background: #080d18; }
-#mol-canvas { display: block; width: 100%; height: 100%; }
-.canvas-hint   { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 10px; color: #637a96; pointer-events: none; }
-.canvas-status { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #90CAF9; opacity: 0; transition: opacity .3s; background: #141e2e; border: 1px solid #1e2d47; padding: 3px 10px; border-radius: 12px; pointer-events: none; white-space: nowrap; }
+.editor-mount-row .field .d-flex { align-items: center; }
+.pick-btn {
+  flex-shrink: 0; padding: 0 6px; height: 31px;
+  border: 1px solid #1e2d47; border-radius: 4px;
+  background: transparent; color: #637a96; cursor: pointer;
+  transition: all .18s; display: flex; align-items: center;
+}
+.pick-btn:hover { border-color: #1976D2; color: #90CAF9; }
+.pick-btn.picking {
+  background: var(--blue-dim); border-color: #1976D2; color: #90CAF9;
+  animation: pick-pulse 1s ease infinite;
+}
+@keyframes pick-pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+.canvas-wrap { flex: 1; position: relative; background: #080d18; min-height: 200px; }
+#mol-viewer  { position: absolute; inset: 0; }
+.canvas-hint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 10px; color: #637a96; pointer-events: none; z-index: 2; transition: color .18s; }
+.canvas-hint.pick-active { color: #90CAF9; }
+.canvas-status { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #90CAF9; opacity: 0; transition: opacity .3s; background: #141e2e; border: 1px solid #1e2d47; padding: 3px 10px; border-radius: 12px; pointer-events: none; white-space: nowrap; z-index: 2; }
 .canvas-status.show { opacity: 1; }
 
 /* ── Misc ─────────────────────────────────────────────────────────────────── */
@@ -572,24 +586,39 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 
         <div class="editor-mount-row">
           <div class="field">
-            <label>Mount</label>
-            <input type="number" class="form-control form-control-sm" id="ed-mount" value="0" min="0">
+            <label>Mount <span style="color:#FFD600;font-size:9px">●</span></label>
+            <div class="d-flex gap-1">
+              <input type="number" class="form-control form-control-sm" id="ed-mount" value="0" min="0">
+              <button class="pick-btn" id="pick-mount" onclick="startPick('mount')" title="Click atom in viewer">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+              </button>
+            </div>
           </div>
           <div class="field">
-            <label>Axis 1</label>
-            <input type="number" class="form-control form-control-sm" id="ed-axis0" value="0" min="0">
+            <label>Axis 1 <span style="color:#00BCD4;font-size:9px">●</span></label>
+            <div class="d-flex gap-1">
+              <input type="number" class="form-control form-control-sm" id="ed-axis0" value="0" min="0">
+              <button class="pick-btn" id="pick-axis0" onclick="startPick('axis0')" title="Click atom in viewer">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+              </button>
+            </div>
           </div>
           <div class="field">
-            <label>Axis 2</label>
-            <input type="number" class="form-control form-control-sm" id="ed-axis1" value="1" min="0">
+            <label>Axis 2 <span style="color:#00BCD4;font-size:9px">●</span></label>
+            <div class="d-flex gap-1">
+              <input type="number" class="form-control form-control-sm" id="ed-axis1" value="1" min="0">
+              <button class="pick-btn" id="pick-axis1" onclick="startPick('axis1')" title="Click atom in viewer">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+              </button>
+            </div>
           </div>
         </div>
       </div><!-- .editor-left -->
 
       <div class="editor-right">
         <div class="canvas-wrap">
-          <canvas id="mol-canvas"></canvas>
-          <div class="canvas-hint">Scroll to zoom · Drag to rotate</div>
+          <div id="mol-viewer"></div>
+          <div class="canvas-hint">Scroll · Drag · Click atom to pick</div>
           <div class="canvas-status" id="canvas-status"></div>
         </div>
       </div>
@@ -609,14 +638,7 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/"
-  }
-}
-</script>
-<script type="module" src="/static/app.js"></script>
+<script src="https://3dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
+<script defer src="/static/app.js"></script>
 </body>
 </html>
