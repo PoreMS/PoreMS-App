@@ -593,12 +593,25 @@ window.downloadMoleculeGro = function() {
 // ── Atom table ────────────────────────────────────────────────────────────────
 
 window.addAtomRow = function() {
+  const activeBtn = document.querySelector('.preset-btn.active');
+  if (activeBtn && activeBtn.dataset.preset !== 'custom') {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector('.preset-btn[data-preset="custom"]').classList.add('active');
+    document.getElementById('preset-params').classList.add('hidden');
+  }
   const tbody = document.getElementById('atom-tbody');
   const idx   = tbody.rows.length;
   appendAtomRow({ type: 'C', bond_to: Math.max(0, idx-1), pos: null, r: 0.1530, theta: 30.0, phi: 0.0 }, idx);
+  _debouncedPreview();
 };
 
 window.deleteAtomRow = function(btn) {
+  const activeBtn = document.querySelector('.preset-btn.active');
+  if (activeBtn && activeBtn.dataset.preset !== 'custom') {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector('.preset-btn[data-preset="custom"]').classList.add('active');
+    document.getElementById('preset-params').classList.add('hidden');
+  }
   btn.closest('tr').remove();
   renumberAtomTable();
   _debouncedPreview();
