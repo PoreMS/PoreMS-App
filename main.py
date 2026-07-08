@@ -350,6 +350,98 @@ async def download(job_id: str):
     return FileResponse(job["zip"], filename="pore.zip", media_type="application/zip")
 
 
+@app.get("/api/download/{job_id}/excel")
+async def download_excel(job_id: str):
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.utils import get_column_letter
+    from fastapi.responses import StreamingResponse
+
+    job = JOBS.get(job_id)
+    if not job or job.get("status") != "done":
+        raise HTTPException(404, "Not ready")
+
+    rows = job.get("table", [])
+    if not rows:
+        raise HTTPException(404, "No table data")
+
+    cols = list(rows[0].keys())  # ["Property", "Interior", "Exterior"]
+    v_cols = cols[1:]
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Pore Properties"
+
+    # Styles
+    hdr_font    = Font(bold=True, color="FFFFFF", size=10)
+    hdr_fill    = PatternFill("solid", fgColor="1A2B45")
+    sec_font    = Font(bold=True, color="4A7CB5", size=9)
+    sec_fill    = PatternFill("solid", fgColor="0A1120")
+    sub_font    = Font(color="A8BDD4", size=10)
+    val_font    = Font(name="Courier New", size=10)
+    empty_font  = Font(color="2D4060", size=10)
+    thin_border = Border(bottom=Side(style="thin", color="1E2D47"))
+
+    # Header row
+    for ci, c in enumerate(cols, 1):
+        cell = ws.cell(row=1, column=ci, value=c)
+        cell.font = hdr_font
+        cell.fill = hdr_fill
+        cell.alignment = Alignment(horizontal="right" if ci > 1 else "left", vertical="center")
+    ws.row_dimensions[1].height = 18
+
+    # Data rows
+    def is_section(r):
+        return all((r.get(c) or "").strip() == "" for c in v_cols)
+
+    for ri, row in enumerate(rows, 2):
+        prop = row.get(cols[0], "")
+        is_sec = is_section(row)
+        is_sub = prop.startswith("    ")
+
+        for ci, c in enumerate(cols, 1):
+            val = row.get(c, "")
+            display = "" if (val or "").strip() == "" else str(val).strip()
+            cell = ws.cell(row=ri, column=ci, value=display if not is_sec else (prop.strip() if ci == 1 else ""))
+            cell.border = thin_border
+
+            if is_sec:
+                cell.font = sec_font
+                cell.fill = sec_fill
+                if ci == 1:
+                    cell.alignment = Alignment(horizontal="left")
+            elif ci == 1:
+                cell.font = sub_font if is_sub else Font(size=10)
+                cell.alignment = Alignment(indent=2 if is_sub else 0)
+                cell.value = prop.strip()
+            else:
+                if display:
+                    cell.font = val_font
+                    cell.alignment = Alignment(horizontal="right")
+                else:
+                    cell.font = empty_font
+                    cell.value = "—"
+                    cell.alignment = Alignment(horizontal="right")
+
+    # Column widths
+    ws.column_dimensions["A"].width = 46
+    for ci in range(2, len(cols) + 1):
+        ws.column_dimensions[get_column_letter(ci)].width = 20
+
+    # Freeze header
+    ws.freeze_panes = "A2"
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="pore_properties.xlsx"'},
+    )
+
+
 @app.post("/api/molecule/gro")
 async def molecule_gro(att: AttachmentDef):
     try:

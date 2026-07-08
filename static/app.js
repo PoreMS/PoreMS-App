@@ -339,6 +339,7 @@ function showResults(job) {
   document.getElementById('gen-results').classList.remove('hidden');
 
   const rows = job.table || [];
+  _saveTableRows(rows);
   if (rows.length > 0) {
     const cols  = Object.keys(rows[0]);                 // ["Property", "Interior", "Exterior"]
     const vCols = cols.slice(1);                        // value columns
@@ -383,7 +384,80 @@ function showResults(job) {
       `<table class="tbl-results"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
   }
   document.getElementById('download-btn').href = `/api/download/${S.jobId}`;
+  document.getElementById('download-excel-btn').href = `/api/download/${S.jobId}/excel`;
 }
+
+// ── Table export helpers ──────────────────────────────────────────────────────
+
+let _tableRows = [];   // saved for export
+
+function _saveTableRows(rows) { _tableRows = rows; }
+
+function _triggerFileDownload(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url  = URL.createObjectURL(blob);
+  Object.assign(document.createElement('a'), { href: url, download: filename }).click();
+  URL.revokeObjectURL(url);
+}
+
+window.downloadTableCSV = function() {
+  if (!_tableRows.length) return;
+  const cols = Object.keys(_tableRows[0]);
+  const esc  = v => `"${(v ?? '').toString().replace(/"/g, '""')}"`;
+  const lines = [
+    cols.map(esc).join(','),
+    ..._tableRows.map(r => cols.map(c => esc(r[c] ?? '')).join(',')),
+  ];
+  _triggerFileDownload(lines.join('\r\n'), 'pore_properties.csv', 'text/csv');
+};
+
+window.downloadTableLatex = function() {
+  if (!_tableRows.length) return;
+  const cols  = Object.keys(_tableRows[0]);
+  const vCols = cols.slice(1);
+  const isSection = r => vCols.every(c => (r[c] ?? '').toString().trim() === '');
+
+  const escTex = s => (s ?? '').toString()
+    .replace(/\\/g, '\\textbackslash{}')
+    .replace(/([&%$#_{}~^])/g, '\\$1')
+    .replace('mumol', '\\textmu{}mol')
+    .replace('^2',    '$^{2}$')
+    .replace('^3',    '$^{3}$');
+
+  const colSpec = `p{8cm}rr`;
+  const header  = cols.map(c => `\\textbf{${escTex(c)}}`).join(' & ');
+
+  const bodyLines = _tableRows.map(r => {
+    if (isSection(r)) {
+      return `\\midrule\n\\multicolumn{${cols.length}}{l}{\\textit{${escTex((r[cols[0]] ?? '').trim())}}} \\\\`;
+    }
+    const prop = escTex((r[cols[0]] ?? '').trim());
+    const vals = vCols.map(c => {
+      const v = (r[c] ?? '').toString().trim();
+      return v && v !== ' ' ? escTex(v) : '---';
+    });
+    return `${prop} & ${vals.join(' & ')} \\\\`;
+  });
+
+  const tex = [
+    '\\begin{longtable}{' + colSpec + '}',
+    '\\toprule',
+    header + ' \\\\',
+    '\\midrule',
+    '\\endfirsthead',
+    '\\toprule',
+    header + ' \\\\',
+    '\\midrule',
+    '\\endhead',
+    '\\bottomrule',
+    '\\endfoot',
+    ...bodyLines,
+    '\\bottomrule',
+    '\\end{longtable}',
+  ].join('\n');
+
+  _triggerFileDownload(tex, 'pore_properties.tex', 'text/plain');
+};
 
 function showGenError(msg) {
   document.getElementById('gen-progress').classList.add('hidden');
