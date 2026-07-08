@@ -97,7 +97,18 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 .summary-item dd { font-size: 14px; font-weight: 600; color: #cdd9e8; margin: 0; }
 
 /* ── Results table ────────────────────────────────────────────────────────── */
-.tbl-results th { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #637a96 !important; }
+.tbl-results { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.tbl-results thead tr th { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: #637a96; padding: 6px 10px; border-bottom: 2px solid #1e2d47; white-space: nowrap; }
+.tbl-results thead tr th:not(:first-child) { text-align: right; width: 130px; }
+.tbl-results tbody tr td { padding: 5px 10px; border-bottom: 1px solid #121b2b; vertical-align: middle; }
+.tbl-results tbody tr td:not(:first-child) { text-align: right; font-family: monospace; font-size: 12px; color: #cdd9e8; white-space: nowrap; }
+.tbl-results tbody tr:last-child td { border-bottom: none; }
+.tbl-results tbody tr:hover td { background: #101827; }
+.tbl-results .tbl-section td { background: #0a1120; padding: 10px 10px 4px; font-size: 10px; text-transform: uppercase; letter-spacing: .7px; color: #4a7cb5; font-weight: 600; border-bottom: 1px solid #1e2d47; border-top: 1px solid #1e2d47; }
+.tbl-results .tbl-section:first-child td { border-top: none; }
+.tbl-results .tbl-empty { color: #2d4060; }
+.tbl-results .prop-unit { color: #637a96; font-size: 11px; margin-left: 3px; font-family: monospace; }
+.tbl-results .tbl-sub td:first-child { padding-left: 22px; color: #a8bdd4; }
 
 /* ── Inline molecule editor ───────────────────────────────────────────────── */
 #editor-card { display: none; }

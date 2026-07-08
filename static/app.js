@@ -337,15 +337,50 @@ function setProgress(pct, msg) {
 function showResults(job) {
   document.getElementById('gen-progress').classList.add('hidden');
   document.getElementById('gen-results').classList.remove('hidden');
+
   const rows = job.table || [];
   if (rows.length > 0) {
-    const cols = Object.keys(rows[0]);
-    const thead = `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
-    const tbody = rows.map(r =>
-      `<tr>${cols.map(c => `<td>${r[c] ?? '—'}</td>`).join('')}</tr>`
-    ).join('');
+    const cols  = Object.keys(rows[0]);                 // ["Property", "Interior", "Exterior"]
+    const vCols = cols.slice(1);                        // value columns
+
+    const isSection = r => vCols.every(c => (r[c] ?? '').toString().trim() === '');
+    const isSub     = r => (r[cols[0]] ?? '').startsWith('    ');
+
+    // Format a unit string embedded in parentheses at end of property name
+    const fmtProp = raw => {
+      const s = raw.trimStart();
+      const m = s.match(/^(.*?)\s*(\([^)]+\))\s*$/);
+      if (!m) return `<span>${s}</span>`;
+      const unit = m[2]
+        .replace('mumol', 'µmol')
+        .replace('^3', '³')
+        .replace('^2', '²');
+      return `<span>${m[1]}</span><span class="prop-unit">${unit}</span>`;
+    };
+
+    const fmtVal = v => {
+      const s = (v ?? '').toString().trim();
+      if (!s || s === ' ') return `<span class="tbl-empty">—</span>`;
+      return s;
+    };
+
+    const thead = `<tr>
+      <th>Property</th>
+      ${vCols.map(c => `<th>${c}</th>`).join('')}
+    </tr>`;
+
+    const tbody = rows.map(r => {
+      if (isSection(r)) {
+        return `<tr class="tbl-section"><td colspan="${cols.length}">${(r[cols[0]] ?? '').trim()}</td></tr>`;
+      }
+      const sub   = isSub(r);
+      const cls   = sub ? ' class="tbl-sub"' : '';
+      const cells = vCols.map(c => `<td>${fmtVal(r[c])}</td>`).join('');
+      return `<tr${cls}><td>${fmtProp(r[cols[0]])}</td>${cells}</tr>`;
+    }).join('');
+
     document.getElementById('results-table-wrap').innerHTML =
-      `<table class="table table-sm table-dark table-hover tbl-results mb-0"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+      `<table class="tbl-results"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
   }
   document.getElementById('download-btn').href = `/api/download/${S.jobId}`;
 }
