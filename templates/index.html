@@ -134,15 +134,10 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 .atom-table input.atom-bondto { width: 28px; }
 .atom-table input.atom-r      { width: 66px; }
 .atom-table input.atom-angle  { width: 60px; }
-.atom-table input.atom-charge { width: 54px; }
 .idx-cell { width: 20px; color: #637a96; font-size: 11px; text-align: center; }
 .del-atom-btn { width: 22px; height: 22px; padding: 0; border-radius: 3px; background: transparent; border: none; color: #637a96; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .del-atom-btn:hover { color: #ef5350; }
 .add-atom-row  { padding: 8px 14px; border-top: 1px solid #1e2d47; }
-.charge-bar { padding: 6px 14px; border-top: 1px solid #1e2d47; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11px; }
-.charge-bar .charge-val { font-weight: 700; font-family: monospace; }
-.charge-warn { color: #FFB300; display: none; }
-.charge-warn.show { display: inline; }
 .editor-mount-row { padding: 8px 14px; border-top: 1px solid #1e2d47; display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .editor-mount-row .field { flex: 1; min-width: 80px; }
 .editor-mount-row .field .d-flex { align-items: center; }
@@ -489,7 +484,7 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
               <thead>
                 <tr>
                   <th class="idx-cell">#</th>
-                  <th>Type</th><th>Bond→</th><th>r (nm)</th><th>θ°</th><th>φ°</th><th>q (e)</th><th></th>
+                  <th>Type</th><th>Bond→</th><th>r (nm)</th><th>θ°</th><th>φ°</th><th></th>
                 </tr>
               </thead>
               <tbody id="atom-tbody"></tbody>
@@ -511,14 +506,6 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
           </div>
         </div>
       </div><!-- .editor-body -->
-
-      <!-- Charge bar — full width, below the split -->
-      <div class="charge-bar">
-        <span class="text-secondary">Total charge:</span>
-        <span class="charge-val" id="charge-total">+0.000 e</span>
-        <span class="text-secondary charge-note" id="charge-note">· Expected: 0 e</span>
-        <span class="charge-warn" id="charge-warn">⚠ Not neutral at surface</span>
-      </div>
 
       <!-- Mount / Axis row — full width -->
       <div class="editor-mount-row">

@@ -1,6 +1,3 @@
-// ── Constants ─────────────────────────────────────────────────────────────────
-const CHARGE_NEUTRAL_THRESHOLD = 0.05; // |total charge| below this = neutral
-
 // ── State ─────────────────────────────────────────────────────────────────────
 
 const S = {
@@ -379,7 +376,6 @@ document.getElementById('atom-tbody').addEventListener('input', () => {
     document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
     document.querySelector('.preset-btn[data-preset="custom"]').classList.add('active');
     document.getElementById('preset-params').classList.add('hidden');
-    updateChargeDisplay();
   }
   _debouncedPreview();
 });
@@ -400,7 +396,6 @@ function _onAxisInput() {
     _drawAxisArrow();
     viewer3d.render();
   }
-  updateChargeDisplay();
 }
 
 function _triggerPreview() {
@@ -431,7 +426,6 @@ function openEditor(att) {
   syncPresetParamsUI(att.mol_type, att.length, att.pos_k);
   setPickMode(null);
   updateAxisDisplay();
-  updateChargeDisplay();
 
   const card = document.getElementById('editor-card');
   card.classList.add('visible');
@@ -447,7 +441,7 @@ function openEditor(att) {
 
 function defaultAtoms(mol_type) {
   if (mol_type === 'custom')
-    return [{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null, charge: 0 }];
+    return [{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null }];
   return [];
 }
 
@@ -485,9 +479,7 @@ document.querySelectorAll('.preset-btn').forEach(btn => {
     document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     syncPresetParamsUI(preset, 4, 2);
-    if (preset === 'custom') {
-      updateChargeDisplay();
-    } else {
+    if (preset !== 'custom') {
       loadPresetAtoms(preset);
     }
   });
@@ -515,8 +507,7 @@ window.loadPresetAtoms = function(preset) {
   const pos    = parseInt(document.getElementById('pp-pos').value) || 2;
 
   if (name === 'custom') {
-    setAtomTable([{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null, charge: 0 }]);
-    updateChargeDisplay();
+    setAtomTable([{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null }]);
     return;
   }
 
@@ -535,13 +526,11 @@ window.loadPresetAtoms = function(preset) {
           r:       ic?.r    ?? null,
           theta:   ic?.theta ?? 0,
           phi:     ic?.phi   ?? 0,
-          charge:  0,
         };
       });
 
       setAtomTable(tableAtoms);
       renderMolecule(data.atoms, data.bonds);
-      updateChargeDisplay();
     })
     .catch(() => showCanvasStatus('Error loading preset'));
 };
@@ -606,14 +595,12 @@ window.downloadMoleculeGro = function() {
 window.addAtomRow = function() {
   const tbody = document.getElementById('atom-tbody');
   const idx   = tbody.rows.length;
-  appendAtomRow({ type: 'C', bond_to: Math.max(0, idx-1), pos: null, r: 0.1530, theta: 30.0, phi: 0.0, charge: 0 }, idx);
-  updateChargeDisplay();
+  appendAtomRow({ type: 'C', bond_to: Math.max(0, idx-1), pos: null, r: 0.1530, theta: 30.0, phi: 0.0 }, idx);
 };
 
 window.deleteAtomRow = function(btn) {
   btn.closest('tr').remove();
   renumberAtomTable();
-  updateChargeDisplay();
   _debouncedPreview();
 };
 
@@ -621,7 +608,6 @@ function appendAtomRow(atom, idx) {
   const tbody   = document.getElementById('atom-tbody');
   const isFirst = idx === 0;
   const tr      = document.createElement('tr');
-  const charge  = atom.charge ?? 0;
   tr.innerHTML = `
     <td class="idx-cell">${idx}</td>
     <td><input type="text"   class="atom-type"   value="${atom.type || 'C'}" maxlength="3"></td>
@@ -631,7 +617,6 @@ function appendAtomRow(atom, idx) {
     <td>${isFirst ? '—' : `<input type="number" class="atom-r"     value="${(atom.r ?? 0.1530).toFixed(4)}" step="0.0001" min="0">`}</td>
     <td>${isFirst ? '—' : `<input type="number" class="atom-angle" value="${(atom.theta ?? 0).toFixed(3)}" step="0.001">`}</td>
     <td>${isFirst ? '—' : `<input type="number" class="atom-angle" value="${(atom.phi ?? 0).toFixed(3)}" step="0.001">`}</td>
-    <td><input type="number" class="atom-charge" value="${charge.toFixed(3)}" step="0.001"></td>
     <td><button class="del-atom-btn" onclick="deleteAtomRow(this)" title="Remove"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button></td>
   `;
   tbody.appendChild(tr);
@@ -640,7 +625,6 @@ function appendAtomRow(atom, idx) {
 function setAtomTable(atoms) {
   document.getElementById('atom-tbody').innerHTML = '';
   atoms.forEach((atom, i) => appendAtomRow(atom, i));
-  updateChargeDisplay();
 }
 
 function renumberAtomTable() {
@@ -652,10 +636,9 @@ function renumberAtomTable() {
 function readAtomTable() {
   const atoms = [];
   document.querySelectorAll('#atom-tbody tr').forEach((tr, i) => {
-    const type   = tr.querySelector('.atom-type').value.trim() || 'C';
-    const charge = parseFloat(tr.querySelector('.atom-charge')?.value) || 0;
+    const type = tr.querySelector('.atom-type').value.trim() || 'C';
     if (i === 0) {
-      atoms.push({ type, bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null, charge });
+      atoms.push({ type, bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null });
     } else {
       const bondTo = parseInt(tr.querySelector('.atom-bondto')?.value) ?? i - 1;
       const r      = parseFloat(tr.querySelectorAll('input[type=number]')[1]?.value) || 0.153;
@@ -664,41 +647,10 @@ function readAtomTable() {
         type, bond_to: bondTo, pos: null, r,
         theta: parseFloat(angles[0]?.value) || 0,
         phi:   parseFloat(angles[1]?.value) || 0,
-        charge,
       });
     }
   });
   return atoms;
-}
-
-// ── Charge display ────────────────────────────────────────────────────────────
-
-function updateChargeDisplay() {
-  let total = 0;
-  document.querySelectorAll('#atom-tbody .atom-charge').forEach(inp => {
-    total += parseFloat(inp.value) || 0;
-  });
-
-  const el   = document.getElementById('charge-total');
-  const warn = document.getElementById('charge-warn');
-  const note = document.getElementById('charge-note');
-  el.textContent = `${total >= 0 ? '+' : ''}${total.toFixed(3)} e`;
-
-  const activeBtn = document.querySelector('.preset-btn.active');
-  const isCustom  = !activeBtn || activeBtn.dataset.preset === 'custom';
-
-  if (!isCustom) {
-    // Preset molecules: charges are defined by the force field
-    el.style.color = '#637a96';
-    warn.classList.remove('show');
-    if (note) note.textContent = '· Force field charges apply';
-    return;
-  }
-
-  if (note) note.textContent = '· Expected: 0 e';
-  const neutral = Math.abs(total) < CHARGE_NEUTRAL_THRESHOLD;
-  el.style.color = neutral ? '#4caf50' : '#FFB300';
-  warn.classList.toggle('show', !neutral);
 }
 
 // ── Molecule preview (manual trigger) ────────────────────────────────────────

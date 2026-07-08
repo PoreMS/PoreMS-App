@@ -380,7 +380,7 @@ async def gro_to_atoms(file: UploadFile = File(...)):
             # Capitalise first letter only (e.g. "SI" → "Si")
             elem = elem[0].upper() + elem[1:].lower() if len(elem) > 1 else elem.upper()
             atoms.append({"type": elem, "bond_to": None, "pos": [x, y, z],
-                          "r": None, "theta": None, "phi": None, "charge": 0.0})
+                          "r": None, "theta": None, "phi": None})
         # Shift origin to first atom
         if atoms:
             ox, oy, oz = atoms[0]["pos"]
