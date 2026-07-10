@@ -1143,13 +1143,13 @@ async def gro_to_atoms(file: UploadFile = File(...)):
 
 @app.get("/api/library")
 async def get_library():
-    if not TOPOLOGIES_PATH.exists():
-        return {"available": False, "molecules": []}
-
     molecules = [
         {"id": "__tms__", "name": "TMS", "category": "Built-in"},
         {"id": "__silanol__", "name": "Silanol", "category": "Built-in"},
     ]
+
+    if not TOPOLOGIES_PATH.exists():
+        return {"available": False, "molecules": molecules}
 
     # Surface — one entry per subfolder, prefer <name>.gro
     surface_dir = TOPOLOGIES_PATH / "Surface"
