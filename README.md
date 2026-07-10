@@ -1,5 +1,8 @@
 # PoreMS App
 
+[![CI](https://github.com/PoreMS/PoreMS-App/actions/workflows/ci.yml/badge.svg)](https://github.com/PoreMS/PoreMS-App/actions/workflows/ci.yml)
+[![Docker](https://github.com/PoreMS/PoreMS-App/actions/workflows/docker.yml/badge.svg)](https://github.com/PoreMS/PoreMS-App/actions/workflows/docker.yml)
+
 Web interface for [PoreMS](https://github.com/PoreMS/PoreMS) — a Python library for generating atomistic silica pore models for molecular dynamics simulations.
 
 The app provides a three-step wizard:
@@ -12,7 +15,7 @@ The app provides a three-step wizard:
 
 ## Running locally
 
-**Requirements:** Python 3.11+, Git (needed to install PoreMS from source).
+**Requirements:** Python 3.12+, Git (needed to install PoreMS from source).
 
 ```bash
 # 1. Create and activate a virtual environment
@@ -35,19 +38,19 @@ Open [http://localhost:8000](http://localhost:8000).
 
 ## Topology library (optional)
 
-The molecule picker in step 2 can load from a local topology folder.  By default the app looks for:
+The molecule picker in step 2 can load from a local topology folder. The folder must contain one or more of the following sub-directories:
 
 ```
-~/Documents/Coding/topologies/
+topologies/
 ├── Surface/          # one sub-folder per molecule, each containing a .gro file
 ├── Cyclodextrin/     # alpha|beta|gamma → grid_<n>/ variants
 └── Catalyst/         # cata/ and catabm/ sub-folders
 ```
 
-Override the path at startup with the `TOPOLOGIES_PATH` environment variable:
+Set the path at startup with the `TOPOLOGIES_PATH` environment variable:
 
 ```bash
-TOPOLOGIES_PATH=/data/topologies uvicorn main:app --reload
+TOPOLOGIES_PATH=/path/to/topologies uvicorn main:app --reload
 ```
 
 If the folder does not exist the library picker shows only the two built-in molecules (TMS and Silanol).
@@ -81,6 +84,7 @@ environment:
 ```
 main.py               FastAPI application — all API endpoints and generation logic
 requirements.txt      Python dependencies
+requirements-dev.txt  Additional dependencies for running tests
 Dockerfile
 docker-compose.yml
 .dockerignore
@@ -103,7 +107,7 @@ pip install -r requirements-dev.txt
 pytest tests/ -v
 ```
 
-Tests cover the molecule template and preview endpoints, GRO round-trips, the topology library endpoints, and path-traversal safety.  The full generation pipeline is not tested automatically because it is long-running; use the UI for end-to-end verification.
+Tests cover the health endpoint, molecule template and preview endpoints, GRO round-trips, the topology library endpoints, and path-traversal safety. The full generation pipeline is not tested automatically because it is long-running; use the UI for end-to-end verification.
 
 ---
 

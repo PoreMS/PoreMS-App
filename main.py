@@ -7,7 +7,6 @@ from typing import Optional
 from zipfile import ZipFile
 
 import numpy as np
-import pandas as pd
 import porems as pms
 from fastapi import BackgroundTasks, FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse, PlainTextResponse
@@ -43,6 +42,7 @@ _CD_GREEK = {"alpha": "α", "beta": "β", "gamma": "γ"}
 
 # ── Data models ───────────────────────────────────────────────────────────────
 
+
 class AtomDef(BaseModel):
     type: str
     bond_to: Optional[int] = None
@@ -75,8 +75,8 @@ class GenerateRequest(BaseModel):
     shape: str = "cylinder"
     diameter: float = 6.0
     diameter_2: float = 2.0
-    neck_length: float = 2.0   # narrow cylinder length in bottleneck
-    cone_length: float = 1.0   # each cone transition length in bottleneck
+    neck_length: float = 2.0  # narrow cylinder length in bottleneck
+    cone_length: float = 1.0  # each cone transition length in bottleneck
     reservoir: float = 0.0
     hydro_in: float = 0.0
     hydro_ex: float = 0.0
@@ -87,9 +87,16 @@ class GenerateRequest(BaseModel):
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 _COV_RADII = {
-    "H": 0.031, "C": 0.077, "N": 0.075, "O": 0.073,
-    "F": 0.071, "Si": 0.111, "P": 0.106, "S": 0.102,
-    "Cl": 0.099, "Br": 0.114,
+    "H": 0.031,
+    "C": 0.077,
+    "N": 0.075,
+    "O": 0.073,
+    "F": 0.071,
+    "Si": 0.111,
+    "P": 0.106,
+    "S": 0.102,
+    "Cl": 0.099,
+    "Br": 0.114,
 }
 
 
@@ -140,7 +147,14 @@ def _internal_coords(positions_nm: list, bonds: list) -> list:
         theta = float(np.degrees(np.arccos(float(np.clip(vn[2], -1.0, 1.0)))))
         phi = float(np.degrees(np.arctan2(float(vn[1]), float(vn[0]))))
 
-        result.append({"bond_to": pi, "r": round(r, 4), "theta": round(theta, 3), "phi": round(phi, 3)})
+        result.append(
+            {
+                "bond_to": pi,
+                "r": round(r, 4),
+                "theta": round(theta, 3),
+                "phi": round(phi, 3),
+            }
+        )
 
     return result
 
@@ -150,10 +164,12 @@ def _atoms_and_bonds(mol: pms.Molecule, known_bonds: list | None = None) -> dict
     atoms = []
     for i in range(n):
         p = mol.pos(i)
-        atoms.append({
-            "type": mol.get_atom_type(i),
-            "pos": [round(float(v) * 10, 4) for v in p],
-        })
+        atoms.append(
+            {
+                "type": mol.get_atom_type(i),
+                "pos": [round(float(v) * 10, 4) for v in p],
+            }
+        )
 
     if known_bonds is not None:
         bonds = known_bonds
@@ -238,8 +254,13 @@ def _build_molecule(a: AttachmentDef) -> tuple[pms.Molecule, dict[int, int]]:
             if atom.bond_to is None:
                 mol.add(atom.type, atom.pos or [0.0, 0.0, 0.0])
             else:
-                mol.add(atom.type, old_to_new[atom.bond_to],
-                        r=atom.r, theta=atom.theta, phi=atom.phi)
+                mol.add(
+                    atom.type,
+                    old_to_new[atom.bond_to],
+                    r=atom.r,
+                    theta=atom.theta,
+                    phi=atom.phi,
+                )
     else:
         raise ValueError(f"Unknown mol_type: {t}")
     if a.mol_name:
@@ -259,7 +280,7 @@ def _mol_to_gro(mol: pms.Molecule) -> str:
         atom_name = f"{atype}{type_counts[atype]}"
         p = mol.pos(i)
         lines.append(
-            f"{1:5d}{mol.get_short():<5s}{atom_name:>5s}{i+1:5d}"
+            f"{1:5d}{mol.get_short():<5s}{atom_name:>5s}{i + 1:5d}"
             f"{float(p[0]):8.3f}{float(p[1]):8.3f}{float(p[2]):8.3f}"
         )
     lines.append("   10.00000  10.00000  10.00000")
@@ -279,7 +300,11 @@ def _run_generation(job_id: str, req: GenerateRequest) -> None:
 
         pore = pms.PoreKit()
 
-        crystal = pms.AlphaCristobalit() if req.structure == "alpha" else pms.BetaCristobalit()
+        crystal = (
+            pms.AlphaCristobalit()
+            if req.structure == "alpha"
+            else pms.BetaCristobalit()
+        )
         block = crystal.generate(req.dims, req.direction)
         _dims = req.dims
 
@@ -300,17 +325,27 @@ def _run_generation(job_id: str, req: GenerateRequest) -> None:
         elif req.shape == "slit":
             pore.add_shape(pore.shape_slit(req.diameter), hydro=req.hydro_in)
         elif req.shape == "cone":
-            pore.add_shape(pore.shape_cone(req.diameter, req.diameter_2), hydro=req.hydro_in)
+            pore.add_shape(
+                pore.shape_cone(req.diameter, req.diameter_2), hydro=req.hydro_in
+            )
         elif req.shape == "constriction":
             cx, cy = _dims[0] / 2, _dims[1] / 2
             z = _dims[2]
-            pore.add_shape(pore.shape_cone(req.diameter, req.diameter_2, z / 2, [cx, cy, z / 4]), hydro=req.hydro_in)
-            pore.add_shape(pore.shape_cone(req.diameter_2, req.diameter, z / 2, [cx, cy, 3 * z / 4]), hydro=req.hydro_in)
+            pore.add_shape(
+                pore.shape_cone(req.diameter, req.diameter_2, z / 2, [cx, cy, z / 4]),
+                hydro=req.hydro_in,
+            )
+            pore.add_shape(
+                pore.shape_cone(
+                    req.diameter_2, req.diameter, z / 2, [cx, cy, 3 * z / 4]
+                ),
+                hydro=req.hydro_in,
+            )
         elif req.shape == "bottleneck":
             cx, cy = _dims[0] / 2, _dims[1] / 2
             z = _dims[2]
-            d_w    = req.diameter
-            d_n    = req.diameter_2
+            d_w = req.diameter
+            d_n = req.diameter_2
             cone_l = max(req.cone_length, 0.1)
             neck_l = max(req.neck_length, 0.1)
             # wide sections fill whatever Z remains after cone+neck
@@ -318,26 +353,47 @@ def _run_generation(job_id: str, req: GenerateRequest) -> None:
             if wide_l < 0.1:
                 # cone+neck over-fill Z: scale them down, keep their ratio, leave 0.1 nm each side
                 available = z - 0.2
-                total_cn  = 2 * cone_l + neck_l
-                cone_l    = available * cone_l / total_cn
-                neck_l    = available * neck_l / total_cn
-                wide_l    = 0.1
+                total_cn = 2 * cone_l + neck_l
+                cone_l = available * cone_l / total_cn
+                neck_l = available * neck_l / total_cn
+                wide_l = 0.1
             # segment centroids along z
             z0 = wide_l / 2
             z1 = wide_l + cone_l / 2
             z2 = wide_l + cone_l + neck_l / 2
             z3 = wide_l + cone_l + neck_l + cone_l / 2
             z4 = wide_l + cone_l + neck_l + cone_l + wide_l / 2
-            pore.add_shape(pore.shape_cylinder(d_w, length=wide_l, centroid=[cx, cy, z0]), hydro=req.hydro_in)
-            pore.add_shape(pore.shape_cone(d_w, d_n, length=cone_l, centroid=[cx, cy, z1]), hydro=req.hydro_in)
-            pore.add_shape(pore.shape_cylinder(d_n, length=neck_l, centroid=[cx, cy, z2]), hydro=req.hydro_in)
-            pore.add_shape(pore.shape_cone(d_n, d_w, length=cone_l, centroid=[cx, cy, z3]), hydro=req.hydro_in)
-            pore.add_shape(pore.shape_cylinder(d_w, length=wide_l, centroid=[cx, cy, z4]), hydro=req.hydro_in)
+            pore.add_shape(
+                pore.shape_cylinder(d_w, length=wide_l, centroid=[cx, cy, z0]),
+                hydro=req.hydro_in,
+            )
+            pore.add_shape(
+                pore.shape_cone(d_w, d_n, length=cone_l, centroid=[cx, cy, z1]),
+                hydro=req.hydro_in,
+            )
+            pore.add_shape(
+                pore.shape_cylinder(d_n, length=neck_l, centroid=[cx, cy, z2]),
+                hydro=req.hydro_in,
+            )
+            pore.add_shape(
+                pore.shape_cone(d_n, d_w, length=cone_l, centroid=[cx, cy, z3]),
+                hydro=req.hydro_in,
+            )
+            pore.add_shape(
+                pore.shape_cylinder(d_w, length=wide_l, centroid=[cx, cy, z4]),
+                hydro=req.hydro_in,
+            )
         elif req.shape == "parallel":
             cx, cy = _dims[0] / 2, _dims[1] / 2
             sep = req.diameter_2
-            pore.add_shape(pore.shape_cylinder(req.diameter, centroid=[cx - sep / 2, cy, 0]), hydro=req.hydro_in)
-            pore.add_shape(pore.shape_cylinder(req.diameter, centroid=[cx + sep / 2, cy, 0]), hydro=req.hydro_in)
+            pore.add_shape(
+                pore.shape_cylinder(req.diameter, centroid=[cx - sep / 2, cy, 0]),
+                hydro=req.hydro_in,
+            )
+            pore.add_shape(
+                pore.shape_cylinder(req.diameter, centroid=[cx + sep / 2, cy, 0]),
+                hydro=req.hydro_in,
+            )
         else:
             raise ValueError(f"Unknown shape: {req.shape}")
         job["progress"] = 55
@@ -348,9 +404,11 @@ def _run_generation(job_id: str, req: GenerateRequest) -> None:
         for att in req.attachments:
             mol, idx_map = _build_molecule(att)
             mount = idx_map.get(att.mount, att.mount)
-            axis  = [idx_map.get(i, i) for i in att.axis]
+            axis = [idx_map.get(i, i) for i in att.axis]
             if att.is_special:
-                pore.attach_special(mol, mount, axis, int(att.amount), symmetry=att.symmetry)
+                pore.attach_special(
+                    mol, mount, axis, int(att.amount), symmetry=att.symmetry
+                )
             else:
                 pore.attach(mol, mount, axis, att.amount, att.surface, inp=att.inp)
         job["progress"] = 80
@@ -373,7 +431,7 @@ def _run_generation(job_id: str, req: GenerateRequest) -> None:
             # GRO file for each custom attachment molecule
             for idx, att in enumerate(req.attachments):
                 mol, _ = _build_molecule(att)
-                gro_name = f"molecule_{idx+1}_{att.mol_type}.gro"
+                gro_name = f"molecule_{idx + 1}_{att.mol_type}.gro"
                 zf.writestr(gro_name, _mol_to_gro(mol))
 
         job["progress"] = 100
@@ -387,6 +445,7 @@ def _run_generation(job_id: str, req: GenerateRequest) -> None:
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
+
 
 @app.get("/")
 async def index(request: Request):
@@ -425,9 +484,13 @@ async def molecule_preview(atoms: list[AtomDef]):
                 r = atoms[i].r or 0.0
                 th = math.radians(atoms[i].theta or 0.0)
                 ph = math.radians(atoms[i].phi or 0.0)
-                v = np.array([r * math.sin(th) * math.cos(ph),
-                               r * math.sin(th) * math.sin(ph),
-                               r * math.cos(th)])
+                v = np.array(
+                    [
+                        r * math.sin(th) * math.cos(ph),
+                        r * math.sin(th) * math.sin(ph),
+                        r * math.cos(th),
+                    ]
+                )
                 positions[i] = positions[parent] + v
                 bonds.append([parent, i])
                 progress = True
@@ -467,7 +530,11 @@ async def molecule_template(name: str, length: int = 4, pos: int = 2):
         if data["atoms"]:
             ox, oy, oz = data["atoms"][0]["pos"]
             for a in data["atoms"]:
-                a["pos"] = [round(a["pos"][0] - ox, 4), round(a["pos"][1] - oy, 4), round(a["pos"][2] - oz, 4)]
+                a["pos"] = [
+                    round(a["pos"][0] - ox, 4),
+                    round(a["pos"][1] - oy, 4),
+                    round(a["pos"][2] - oz, 4),
+                ]
         positions_nm = [np.array([v / 10 for v in a["pos"]]) for a in data["atoms"]]
         data["internal"] = _internal_coords(positions_nm, data["bonds"])
         return data
@@ -504,13 +571,15 @@ def _generate_script(req: GenerateRequest) -> str:  # noqa: C901
         _wl = (z - 2 * _cl - _nl) / 2
         if _wl < 0.1:
             _avail = z - 0.2
-            _tot   = 2 * _cl + _nl
-            _cl    = _avail * _cl / _tot
-            _nl    = _avail * _nl / _tot
-            _wl    = 0.1
+            _tot = 2 * _cl + _nl
+            _cl = _avail * _cl / _tot
+            _nl = _avail * _nl / _tot
+            _wl = 0.1
         btn_wl = round(_wl, 4)
 
-    n_amorph = max(1, round(req.amorphous_degree * 20)) if req.amorphous_degree > 0 else 0
+    n_amorph = (
+        max(1, round(req.amorphous_degree * 20)) if req.amorphous_degree > 0 else 0
+    )
 
     # ── Helper: emit a custom molecule block ─────────────────────────────────
     def custom_mol_lines(att: AttachmentDef) -> tuple[list[str], dict[int, int]]:
@@ -520,9 +589,9 @@ def _generate_script(req: GenerateRequest) -> str:  # noqa: C901
         generated script reproduces the same molecule regardless of forward references.
         """
         label = att.mol_name or "custom"
-        short = (att.mol_short[:4] if att.mol_short else "cst")
+        short = att.mol_short[:4] if att.mol_short else "cst"
         out = [
-            f'mol = pms.Molecule({label!r}, {short!r})',
+            f"mol = pms.Molecule({label!r}, {short!r})",
             "# mol.add(element, bond_partner_index, r=bond_len_nm, theta=deg, phi=deg)",
         ]
 
@@ -538,7 +607,9 @@ def _generate_script(req: GenerateRequest) -> str:  # noqa: C901
             for i in pending:
                 parent = src[i].bond_to
                 if parent is None or parent in placed:
-                    order.append(i); placed.add(i); progress = True
+                    order.append(i)
+                    placed.add(i)
+                    progress = True
                 else:
                     still.append(i)
             if not progress:
@@ -555,23 +626,32 @@ def _generate_script(req: GenerateRequest) -> str:  # noqa: C901
             else:
                 parent = old_to_new[atom.bond_to]
                 kwargs = f", r={atom.r!r}, theta={atom.theta!r}, phi={atom.phi!r}"
-                out.append(f"mol.add({atom.type!r}, {parent!r}{kwargs})  # atom {new_idx}")
+                out.append(
+                    f"mol.add({atom.type!r}, {parent!r}{kwargs})  # atom {new_idx}"
+                )
 
         return out, old_to_new
 
     # ── Shape name for comments ───────────────────────────────────────────────
     shape_label = {
-        "cylinder": "Cylinder", "slit": "Slit", "cone": "Cone",
-        "constriction": "Constriction", "bottleneck": "Bottleneck",
+        "cylinder": "Cylinder",
+        "slit": "Slit",
+        "cone": "Cone",
+        "constriction": "Constriction",
+        "bottleneck": "Bottleneck",
         "parallel": "Parallel channels",
     }.get(req.shape, req.shape)
 
-    structure_cls = "AlphaCristobalit" if req.structure == "alpha" else "BetaCristobalit"
+    structure_cls = (
+        "AlphaCristobalit" if req.structure == "alpha" else "BetaCristobalit"
+    )
     structure_label = "α-Cristobalite" if req.structure == "alpha" else "β-Cristobalite"
 
     # ── Build script ─────────────────────────────────────────────────────────
     L = []
-    def w(*args): L.extend(args)   # append lines
+
+    def w(*args):
+        L.extend(args)  # append lines
 
     w(
         '"""',
@@ -740,7 +820,7 @@ def _generate_script(req: GenerateRequest) -> str:  # noqa: C901
             "# random displacement (≤ 0.05 nm) and the move is accepted only when all Si–O",
             "# bond lengths remain within [0.10, 0.20] nm.  Repeated sweeps accumulate",
             "# disorder while preserving local tetrahedral connectivity.",
-            f"_n_passes = round(AMORPHOUS * 20) if AMORPHOUS > 0 else 0",
+            "_n_passes = round(AMORPHOUS * 20) if AMORPHOUS > 0 else 0",
             "for _ in range(_n_passes):",
             "    pore._pore.amorph(dist=0.05, accept=[0.10, 0.20], trials=100)",
         )
@@ -764,23 +844,23 @@ def _generate_script(req: GenerateRequest) -> str:  # noqa: C901
         "# hydro= sets the silanol density on the freshly exposed interior surface.",
     )
     if req.shape == "cylinder":
-        w(f"pore.add_shape(pore.shape_cylinder(DIAMETER), hydro=HYDRO_IN)")
+        w("pore.add_shape(pore.shape_cylinder(DIAMETER), hydro=HYDRO_IN)")
     elif req.shape == "slit":
-        w(f"pore.add_shape(pore.shape_slit(HEIGHT), hydro=HYDRO_IN)")
+        w("pore.add_shape(pore.shape_slit(HEIGHT), hydro=HYDRO_IN)")
     elif req.shape == "cone":
-        w(f"pore.add_shape(pore.shape_cone(DIAM_IN, DIAM_OUT), hydro=HYDRO_IN)")
+        w("pore.add_shape(pore.shape_cone(DIAM_IN, DIAM_OUT), hydro=HYDRO_IN)")
     elif req.shape == "constriction":
         w(
-            f"_cx, _cy = DIMS[0] / 2, DIMS[1] / 2",
-            f"_z = DIMS[2]",
+            "_cx, _cy = DIMS[0] / 2, DIMS[1] / 2",
+            "_z = DIMS[2]",
             "# Two mirrored cones meeting at the centre",
             "pore.add_shape(pore.shape_cone(DIAM_WIDE, DIAM_MID, _z / 2, [_cx, _cy, _z / 4]), hydro=HYDRO_IN)",
             "pore.add_shape(pore.shape_cone(DIAM_MID, DIAM_WIDE, _z / 2, [_cx, _cy, 3 * _z / 4]), hydro=HYDRO_IN)",
         )
     elif req.shape == "bottleneck":
         w(
-            f"_cx, _cy = DIMS[0] / 2, DIMS[1] / 2",
-            f"_z = DIMS[2]",
+            "_cx, _cy = DIMS[0] / 2, DIMS[1] / 2",
+            "_z = DIMS[2]",
             "# Wide cylinder length fills whatever Z remains after cone+neck sections",
             "_wide_l = max((_z - 2 * CONE_L - NECK_L) / 2, 0.1)",
             "# Segment centroids — midpoint of each segment along z",
@@ -844,7 +924,11 @@ def _generate_script(req: GenerateRequest) -> str:  # noqa: C901
                     f" symmetry={att.symmetry!r})",
                 )
             else:
-                surface_note = "pore interior" if att.surface == "in" else "exterior reservoir faces"
+                surface_note = (
+                    "pore interior"
+                    if att.surface == "in"
+                    else "exterior reservoir faces"
+                )
                 inp_note = "µmol/m²" if att.inp == "molar" else "absolute count"
                 w(
                     f"# Target: {att.amount} {inp_note} on the {surface_note}.",
@@ -874,6 +958,7 @@ async def download_script(job_id: str):
     req: GenerateRequest = job["req"]
     script = _generate_script(req)
     from fastapi.responses import Response
+
     return Response(
         content=script,
         media_type="text/x-python",
@@ -913,13 +998,13 @@ async def download_excel(job_id: str):
     ws.title = "Pore Properties"
 
     # Styles
-    hdr_font    = Font(bold=True, color="FFFFFF", size=10)
-    hdr_fill    = PatternFill("solid", fgColor="1A2B45")
-    sec_font    = Font(bold=True, color="4A7CB5", size=9)
-    sec_fill    = PatternFill("solid", fgColor="0A1120")
-    sub_font    = Font(color="A8BDD4", size=10)
-    val_font    = Font(name="Courier New", size=10)
-    empty_font  = Font(color="2D4060", size=10)
+    hdr_font = Font(bold=True, color="FFFFFF", size=10)
+    hdr_fill = PatternFill("solid", fgColor="1A2B45")
+    sec_font = Font(bold=True, color="4A7CB5", size=9)
+    sec_fill = PatternFill("solid", fgColor="0A1120")
+    sub_font = Font(color="A8BDD4", size=10)
+    val_font = Font(name="Courier New", size=10)
+    empty_font = Font(color="2D4060", size=10)
     thin_border = Border(bottom=Side(style="thin", color="1E2D47"))
 
     # Header row
@@ -927,7 +1012,9 @@ async def download_excel(job_id: str):
         cell = ws.cell(row=1, column=ci, value=c)
         cell.font = hdr_font
         cell.fill = hdr_fill
-        cell.alignment = Alignment(horizontal="right" if ci > 1 else "left", vertical="center")
+        cell.alignment = Alignment(
+            horizontal="right" if ci > 1 else "left", vertical="center"
+        )
     ws.row_dimensions[1].height = 18
 
     # Data rows
@@ -942,7 +1029,11 @@ async def download_excel(job_id: str):
         for ci, c in enumerate(cols, 1):
             val = row.get(c, "")
             display = "" if (val or "").strip() == "" else str(val).strip()
-            cell = ws.cell(row=ri, column=ci, value=display if not is_sec else (prop.strip() if ci == 1 else ""))
+            cell = ws.cell(
+                row=ri,
+                column=ci,
+                value=display if not is_sec else (prop.strip() if ci == 1 else ""),
+            )
             cell.border = thin_border
 
             if is_sec:
@@ -1004,7 +1095,7 @@ def _parse_gro_atoms(text: str) -> list[dict]:
     n = int(lines[1].strip())
     elems: list[str] = []
     positions_nm: list[np.ndarray] = []
-    for line in lines[2: 2 + n]:
+    for line in lines[2 : 2 + n]:
         atom_name = line[10:15].strip()
         x, y, z = float(line[20:28]), float(line[28:36]), float(line[36:44])
         elem = re.sub(r"[^A-Za-z]", "", atom_name) or "C"
@@ -1056,8 +1147,8 @@ async def get_library():
         return {"available": False, "molecules": []}
 
     molecules = [
-        {"id": "__tms__",     "name": "TMS",     "category": "Built-in"},
-        {"id": "__silanol__", "name": "Silanol",  "category": "Built-in"},
+        {"id": "__tms__", "name": "TMS", "category": "Built-in"},
+        {"id": "__silanol__", "name": "Silanol", "category": "Built-in"},
     ]
 
     # Surface — one entry per subfolder, prefer <name>.gro
@@ -1067,13 +1158,19 @@ async def get_library():
             if not mol_dir.is_dir():
                 continue
             gros = list(mol_dir.glob("*.gro"))
-            gro = next((f for f in gros if f.stem == mol_dir.name), gros[0] if gros else None)
+            gro = next(
+                (f for f in gros if f.stem == mol_dir.name), gros[0] if gros else None
+            )
             if gro:
-                molecules.append({
-                    "id": gro.relative_to(TOPOLOGIES_PATH).as_posix(),
-                    "name": _SURFACE_NAMES.get(mol_dir.name.lower(), mol_dir.name.replace("_", " ").title()),
-                    "category": "Surface",
-                })
+                molecules.append(
+                    {
+                        "id": gro.relative_to(TOPOLOGIES_PATH).as_posix(),
+                        "name": _SURFACE_NAMES.get(
+                            mol_dir.name.lower(), mol_dir.name.replace("_", " ").title()
+                        ),
+                        "category": "Surface",
+                    }
+                )
 
     # Cyclodextrin — grafted variants only (grid_* subfolders)
     cd_dir = TOPOLOGIES_PATH / "Cyclodextrin"
@@ -1087,11 +1184,13 @@ async def get_library():
                 gros = list(variant_dir.glob("*.gro"))
                 if gros:
                     label = variant_dir.name.replace("grid_", "").capitalize()
-                    molecules.append({
-                        "id": gros[0].relative_to(TOPOLOGIES_PATH).as_posix(),
-                        "name": f"{_CD_GREEK[size_dir.name]}-CD ({label})",
-                        "category": "Cyclodextrin",
-                    })
+                    molecules.append(
+                        {
+                            "id": gros[0].relative_to(TOPOLOGIES_PATH).as_posix(),
+                            "name": f"{_CD_GREEK[size_dir.name]}-CD ({label})",
+                            "category": "Cyclodextrin",
+                        }
+                    )
 
     # Catalysts
     cat_dir = TOPOLOGIES_PATH / "Catalyst"
@@ -1100,13 +1199,17 @@ async def get_library():
             if not mol_dir.is_dir() or mol_dir.name not in ("cata", "catabm"):
                 continue
             gros = list(mol_dir.glob("*.gro"))
-            gro = next((f for f in gros if f.stem == mol_dir.name), gros[0] if gros else None)
+            gro = next(
+                (f for f in gros if f.stem == mol_dir.name), gros[0] if gros else None
+            )
             if gro:
-                molecules.append({
-                    "id": gro.relative_to(TOPOLOGIES_PATH).as_posix(),
-                    "name": _SURFACE_NAMES.get(mol_dir.name.lower(), mol_dir.name),
-                    "category": "Catalyst",
-                })
+                molecules.append(
+                    {
+                        "id": gro.relative_to(TOPOLOGIES_PATH).as_posix(),
+                        "name": _SURFACE_NAMES.get(mol_dir.name.lower(), mol_dir.name),
+                        "category": "Catalyst",
+                    }
+                )
 
     return {"available": True, "molecules": molecules}
 
@@ -1119,18 +1222,28 @@ async def load_library_molecule(id: str):
         data = _atoms_and_bonds(mol)
         positions_nm = [np.array([v / 10 for v in a["pos"]]) for a in data["atoms"]]
         ic = _internal_coords(positions_nm, data["bonds"])
-        atoms = [{"type": data["atoms"][i]["type"], **ic[i],
-                  "pos": [0.0, 0.0, 0.0] if ic[i]["bond_to"] is None else None}
-                 for i in range(len(data["atoms"]))]
+        atoms = [
+            {
+                "type": data["atoms"][i]["type"],
+                **ic[i],
+                "pos": [0.0, 0.0, 0.0] if ic[i]["bond_to"] is None else None,
+            }
+            for i in range(len(data["atoms"]))
+        ]
         return {"atoms": atoms, "name": "TMS"}
     if id == "__silanol__":
         mol = pms.gen.silanol()
         data = _atoms_and_bonds(mol)
         positions_nm = [np.array([v / 10 for v in a["pos"]]) for a in data["atoms"]]
         ic = _internal_coords(positions_nm, data["bonds"])
-        atoms = [{"type": data["atoms"][i]["type"], **ic[i],
-                  "pos": [0.0, 0.0, 0.0] if ic[i]["bond_to"] is None else None}
-                 for i in range(len(data["atoms"]))]
+        atoms = [
+            {
+                "type": data["atoms"][i]["type"],
+                **ic[i],
+                "pos": [0.0, 0.0, 0.0] if ic[i]["bond_to"] is None else None,
+            }
+            for i in range(len(data["atoms"]))
+        ]
         return {"atoms": atoms, "name": "Silanol"}
 
     try:
