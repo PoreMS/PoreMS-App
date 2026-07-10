@@ -2,16 +2,20 @@
 
 const S = {
   step: 1,
-  structure: 'alpha',
-  dims: [4, 4, 4],
+  structure: 'beta',
+  dims: [8, 8, 10],
   direction: 'z',
   shape: 'cylinder',
-  diameter: 2.0,
-  diameter_2: 1.0,
+  diameter: 6.0,
+  diameter_2: 2.0,
+  neckLength: 3.0,
+  coneLength: 1.0,
   reservoir: 0,
-  hydroIn: 0,
-  hydroEx: 0,
+  hydroIn: 4.0,
+  hydroEx: 4.0,
+  amorphousDegree: 0,
   attachments: [],
+  library: [],
   jobId: null,
   pollTimer: null,
 };
@@ -46,7 +50,7 @@ window.goStep = function(n) {
   });
 
   S.step = n;
-  if (n === 4) buildSummary();
+  if (n === 3) buildSummary();
 };
 
 // ── Selection grids ───────────────────────────────────────────────────────────
@@ -65,6 +69,8 @@ document.getElementById('shape-grid').addEventListener('click', e => {
   document.querySelectorAll('#shape-grid .sel-card').forEach(c => c.classList.remove('selected'));
   card.classList.add('selected');
   S.shape = card.dataset.val;
+  if (S.shape === 'bottleneck') getShapeDiameter();
+  updateDimWarning();
 });
 
 document.getElementById('direction-ctrl').addEventListener('click', e => {
@@ -83,6 +89,12 @@ document.getElementById('direction-ctrl').addEventListener('click', e => {
   });
 });
 
+document.getElementById('disorder-slider').addEventListener('input', e => {
+  const v = parseInt(e.target.value, 10);
+  S.amorphousDegree = v / 100;
+  document.getElementById('disorder-label').textContent = v + '%';
+});
+
 ['reservoir','hydro-in','hydro-ex'].forEach(id => {
   document.getElementById(id).addEventListener('input', e => {
     const v = parseFloat(e.target.value) || 0;
@@ -92,23 +104,135 @@ document.getElementById('direction-ctrl').addEventListener('click', e => {
   });
 });
 
+// called by oninput on shape param inputs and dim inputs
+window.onShapeParamChange = function() {
+  ['x','y','z'].forEach((ax, i) => {
+    S.dims[i] = parseFloat(document.getElementById(`dim-${ax}`).value) || 4;
+  });
+  // refresh auto wide-length display whenever bottleneck params or dims change
+  if (S.shape === 'bottleneck') getShapeDiameter();
+  updateDimWarning();
+};
+
+function updateDimWarning() {
+  const el  = document.getElementById('dim-warning');
+  const msg = document.getElementById('dim-warning-msg');
+  if (!el) return;
+
+  const [dx, dy, dz] = S.dims;
+  const shape = S.shape;
+  const issues = [];
+
+  if (shape === 'cylinder') {
+    const d = parseFloat(document.getElementById('diam-cyl')?.value) || 0;
+    if (d >= dx || d >= dy) issues.push(`Cylinder diameter ${d} nm ≥ block X/Y (${dx}×${dy} nm)`);
+  } else if (shape === 'slit') {
+    const d = parseFloat(document.getElementById('diam-slit')?.value) || 0;
+    if (d >= dz) issues.push(`Slit height ${d} nm ≥ block Z (${dz} nm)`);
+  } else if (shape === 'bottleneck') {
+    const d  = parseFloat(document.getElementById('diam-btn-wide')?.value)  || 0;
+    const nl = parseFloat(document.getElementById('diam-btn-neckl')?.value) || 0;
+    const cl = parseFloat(document.getElementById('diam-btn-conel')?.value) || 0;
+    const used = 2 * cl + nl;
+    const wide_l = (dz - used) / 2;
+    if (d >= dx || d >= dy) issues.push(`Wide ⌀ ${d} nm ≥ block X/Y (${dx}×${dy} nm)`);
+    if (wide_l <= 0) issues.push(`Cone+neck (${used.toFixed(1)} nm) fills entire Z (${dz} nm) — no room for wide sections`);
+    else if (wide_l < 0.5) issues.push(`Wide sections auto-length ${wide_l.toFixed(2)} nm is very short — increase block Z or shorten cone/neck`);
+  } else if (shape === 'cone') {
+    const d1 = parseFloat(document.getElementById('diam-cone1')?.value) || 0;
+    if (d1 >= dx || d1 >= dy) issues.push(`Cone wide end ${d1} nm ≥ block X/Y`);
+  } else if (shape === 'constriction') {
+    const d1 = parseFloat(document.getElementById('diam-cstr1')?.value) || 0;
+    if (d1 >= dx || d1 >= dy) issues.push(`Constriction outer ${d1} nm ≥ block X/Y`);
+  } else if (shape === 'parallel') {
+    const d  = parseFloat(document.getElementById('diam-par')?.value) || 0;
+    const sp = parseFloat(document.getElementById('diam-par-sep')?.value) || 0;
+    const needed = d + sp;
+    if (needed >= dx) issues.push(`Parallel channels need ${needed.toFixed(1)} nm but block X = ${dx} nm`);
+  }
+
+  if (issues.length) {
+    msg.textContent = issues[0];
+    el.classList.add('show');
+  } else {
+    el.classList.remove('show');
+  }
+}
+
 // ── Attachments ───────────────────────────────────────────────────────────────
 
-window.addAttachment = function() {
+function _populateLibSelect(sel, placeholder) {
+  sel.innerHTML = `<option value="">${placeholder}</option>`;
+  const cats = {};
+  S.library.forEach(m => { if (!cats[m.category]) cats[m.category] = []; cats[m.category].push(m); });
+  Object.keys(cats).forEach(cat => {
+    const grp = document.createElement('optgroup');
+    grp.label = cat;
+    cats[cat].forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.name;
+      grp.appendChild(opt);
+    });
+    sel.appendChild(grp);
+  });
+}
+
+function _shortFromName(name) {
+  return name.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4);
+}
+
+window.addFromLibrary = function(sel) {
+  const id = sel.value;
+  if (!id) return;
+  sel.value = '';
+  const entry = S.library.find(m => m.id === id);
+  fetch('/api/library/load?id=' + encodeURIComponent(id))
+    .then(r => r.json())
+    .then(data => {
+      const name = entry ? entry.name : data.name;
+      const att = {
+        id: ++attIdSeq,
+        mol_type: 'custom',
+        mol_name: name,
+        mol_short: _shortFromName(name),
+        length: 4,
+        pos_k: 2,
+        atoms: data.atoms,
+        mount: 0,
+        axis: [0, 1],
+        amount: 2.0,
+        inp: 'molar',
+        surface: 'in',
+        is_special: false,
+        symmetry: 'point',
+      };
+      S.attachments.push(att);
+      renderAttachments();
+    })
+    .catch(err => console.error('Library load failed:', err));
+};
+
+window.addCustomAttachment = function() {
   const att = {
     id: ++attIdSeq,
-    mol_type: 'tms',
+    mol_type: 'custom',
+    mol_name: '',
+    mol_short: '',
     length: 4,
     pos_k: 2,
-    atoms: [],
+    atoms: [{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null }],
     mount: 0,
     axis: [0, 1],
-    amount: 100,
-    inp: 'num',
+    amount: 2.0,
+    inp: 'molar',
     surface: 'in',
+    is_special: false,
+    symmetry: 'point',
   };
   S.attachments.push(att);
   renderAttachments();
+  openEditorFor(att.id);
 };
 
 window.removeAttachment = function(id) {
@@ -133,10 +257,14 @@ function renderAttachments() {
   }
   empty.classList.add('hidden');
 
-  list.innerHTML = S.attachments.map(att => `
+  list.innerHTML = S.attachments.map(att => {
+    const molDisplay = att.mol_name || 'Custom';
+    return `
     <div class="att-card" id="att-card-${att.id}">
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <span class="fw-semibold small" style="color:#90CAF9">Attachment #${att.id}</span>
+        <span class="fw-semibold small" style="color:#90CAF9">${molDisplay}
+          ${att.atoms.length > 0 ? `<span class="text-secondary" style="font-size:10px;font-weight:400;margin-left:6px">${att.atoms.length} atoms</span>` : ''}
+        </span>
         <div class="d-flex gap-2">
           <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onclick="openEditorFor(${att.id})">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -146,48 +274,39 @@ function renderAttachments() {
         </div>
       </div>
       <div class="row g-2 mb-2">
-        <div class="col-12 col-sm-4">
-          <label class="form-label small text-secondary mb-1">Molecule</label>
-          <select class="form-select form-select-sm" onchange="updateAtt(${att.id},'mol_type',this.value)">
-            ${['tms','silanol','alkane','alcohol','ketone','custom'].map(t =>
-              `<option value="${t}" ${att.mol_type===t?'selected':''}>${t.charAt(0).toUpperCase()+t.slice(1)}</option>`
-            ).join('')}
-          </select>
+        <div class="col-6">
+          <label class="form-label small text-secondary mb-1">Name <span class="text-secondary" style="font-size:10px;font-weight:400">(optional)</span></label>
+          <input type="text" class="form-control form-control-sm" placeholder="e.g. TMS-grafted" value="${att.mol_name}" oninput="updateAttStr(${att.id},'mol_name',this.value)">
         </div>
-        ${['alkane','alcohol','ketone'].includes(att.mol_type) ? `
-        <div class="col-6 col-sm-4">
-          <label class="form-label small text-secondary mb-1">Length (n)</label>
-          <input type="number" class="form-control form-control-sm" value="${att.length}" min="1" max="20" onchange="updateAtt(${att.id},'length',+this.value)">
-        </div>` : ''}
-        ${att.mol_type==='ketone' ? `
-        <div class="col-6 col-sm-4">
-          <label class="form-label small text-secondary mb-1">Keto pos</label>
-          <input type="number" class="form-control form-control-sm" value="${att.pos_k}" min="1" max="${att.length-1}" onchange="updateAtt(${att.id},'pos_k',+this.value)">
-        </div>` : ''}
+        <div class="col-6">
+          <label class="form-label small text-secondary mb-1">Short name <span class="text-secondary" style="font-size:10px;font-weight:400">(≤4 chars)</span></label>
+          <input type="text" class="form-control form-control-sm" placeholder="e.g. TMS" maxlength="4" value="${att.mol_short}" oninput="updateAttStr(${att.id},'mol_short',this.value)">
+        </div>
       </div>
       <div class="row g-2 mb-2">
         <div class="col-6 col-sm-4">
-          <label class="form-label small text-secondary mb-1">Amount</label>
-          <input type="number" class="form-control form-control-sm" value="${att.amount}" min="0" step="10" onchange="updateAtt(${att.id},'amount',+this.value)">
+          <label class="form-label small text-secondary mb-1">${att.is_special ? 'Count (positions)' : 'Amount'}</label>
+          <input type="number" class="form-control form-control-sm" value="${att.amount}" min="${att.is_special?1:0}" step="${att.is_special?1:0.5}" onchange="updateAtt(${att.id},'amount',+this.value)">
         </div>
+        ${!att.is_special ? `
         <div class="col-6 col-sm-4">
           <label class="form-label small text-secondary mb-1">Unit</label>
           <select class="form-select form-select-sm" onchange="updateAtt(${att.id},'inp',this.value)">
             <option value="num"    ${att.inp==='num'    ?'selected':''}>Count</option>
-            <option value="molar"  ${att.inp==='molar'  ?'selected':''}>Molar</option>
+            <option value="molar"  ${att.inp==='molar'  ?'selected':''}>µmol/m²</option>
             <option value="percent"${att.inp==='percent'?'selected':''}>Percent</option>
           </select>
-        </div>
+        </div>` : ''}
+        ${!att.is_special ? `
         <div class="col-6 col-sm-4">
           <label class="form-label small text-secondary mb-1">Surface</label>
           <select class="form-select form-select-sm" onchange="updateAtt(${att.id},'surface',this.value)">
-            <option value="in" ${att.surface==='in' ?'selected':''}>Interior</option>
-            <option value="ex" ${att.surface==='ex' ?'selected':''}>Exterior</option>
-            <option value="all"${att.surface==='all'?'selected':''}>All</option>
+            <option value="in" ${att.surface==='in'?'selected':''}>Interior</option>
+            <option value="ex" ${att.surface==='ex'?'selected':''}>Exterior</option>
           </select>
-        </div>
+        </div>` : ''}
       </div>
-      <div class="row g-2">
+      <div class="row g-2 mb-2">
         <div class="col-4">
           <label class="form-label small text-secondary mb-1">Mount</label>
           <input type="number" class="form-control form-control-sm" value="${att.mount}" min="0" onchange="updateAtt(${att.id},'mount',+this.value)">
@@ -201,9 +320,26 @@ function renderAttachments() {
           <input type="number" class="form-control form-control-sm" value="${att.axis[1]}" min="0" onchange="updateAttAxis(${att.id},1,+this.value)">
         </div>
       </div>
-      ${att.mol_type==='custom'&&att.atoms.length>0?`<div class="mt-2 small text-secondary">${att.atoms.length} atoms defined</div>`:''}
+      <div class="row g-2 align-items-center">
+        <div class="col-auto">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="special-${att.id}" ${att.is_special?'checked':''} onchange="updateAtt(${att.id},'is_special',this.checked);renderAttachments()">
+            <label class="form-check-label small text-secondary" for="special-${att.id}">Catalyst placement</label>
+          </div>
+        </div>
+        ${att.is_special ? `
+        <div class="col-auto">
+          <select class="form-select form-select-sm" style="width:auto" onchange="updateAtt(${att.id},'symmetry',this.value)">
+            <option value="point"  ${att.symmetry==='point' ?'selected':''}>Opposing sides (alternating)</option>
+            <option value="mirror" ${att.symmetry==='mirror'?'selected':''}>Same side</option>
+          </select>
+        </div>
+        <div class="col-auto small text-secondary" style="font-size:11px">Count = number of attachment positions along z</div>
+        ` : ''}
+      </div>
     </div>
-  `).join('');
+  `}).join('');
+  _initTooltips(document.getElementById('attachment-list'));
 }
 
 window.updateAtt = function(id, key, val) {
@@ -219,30 +355,117 @@ window.updateAttAxis = function(id, idx, val) {
   att.axis[idx] = val;
 };
 
+window.updateAttStr = function(id, key, val) {
+  const att = S.attachments.find(a => a.id === id);
+  if (!att) return;
+  att[key] = val;
+};
+
+// ── Tooltips ──────────────────────────────────────────────────────────────────
+
+function _initTooltips(root) {
+  const scope = root || document;
+  scope.querySelectorAll('[data-bs-toggle="tooltip"]:not([data-tt-init])').forEach(el => {
+    new bootstrap.Tooltip(el, { trigger: 'hover', boundary: 'window' });
+    el.dataset.ttInit = '1';
+  });
+}
+
 // ── Summary ───────────────────────────────────────────────────────────────────
 
 function buildSummary() {
-  const shapeLabel = { cylinder:'Cylinder', slit:'Slit', sphere:'Sphere', cone:'Cone' }[S.shape];
-  const structLabel = S.structure === 'alpha' ? 'α-Cristobalite' : 'β-Cristobalite';
-  const diamStr = S.shape === 'cone'
-    ? `${S.diameter} / ${S.diameter_2} nm`
-    : `${S.diameter} nm`;
+  const structLabel = S.structure === 'alpha' ? 'α-Cristobalite' : S.structure === 'beta' ? 'β-Cristobalite' : 'Amorphous (Vink et al.)';
+  const shapeLabels = { cylinder:'Cylinder', slit:'Slit', bottleneck:'Bottleneck', cone:'Cone', constriction:'Constriction', parallel:'Parallel channels' };
+  const shapeLabel  = shapeLabels[S.shape] || S.shape;
 
-  const items = [
-    { label: 'Structure',     value: structLabel },
-    { label: 'Dimensions',    value: `${S.dims.join(' × ')} nm` },
-    { label: 'Direction',     value: S.direction.toUpperCase() },
-    { label: 'Shape',         value: shapeLabel },
-    { label: 'Diameter',      value: diamStr },
-    { label: 'Reservoir',     value: S.reservoir > 0 ? `${S.reservoir} nm` : 'None' },
-    { label: 'Hydroxyl (in)', value: S.hydroIn > 0 ? `${S.hydroIn} μmol/m²` : 'Default' },
-    { label: 'Hydroxyl (ex)', value: S.hydroEx > 0 ? `${S.hydroEx} μmol/m²` : 'Default' },
-    { label: 'Attachments',   value: S.attachments.length === 0 ? 'None' : `${S.attachments.length} molecule type${S.attachments.length>1?'s':''}` },
-  ];
+  const dimVal = getShapeDiameter();
 
-  document.getElementById('summary-grid').innerHTML = items.map(it =>
-    `<dl class="summary-item"><dt>${it.label}</dt><dd>${it.value}</dd></dl>`
-  ).join('');
+  const shapeIcons = {
+    cylinder:    `<svg width="16" height="16" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="40" cy="18" rx="28" ry="7"/><line x1="12" y1="18" x2="12" y2="62"/><line x1="68" y1="18" x2="68" y2="62"/><ellipse cx="40" cy="62" rx="28" ry="7"/></svg>`,
+    slit:        `<svg width="16" height="16" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="68" height="24" rx="3"/><rect x="6" y="50" width="68" height="24" rx="3"/></svg>`,
+    bottleneck:  `<svg width="16" height="16" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4,16 20,16 32,32 48,32 60,16 76,16"/><polyline points="4,64 20,64 32,48 48,48 60,64 76,64"/></svg>`,
+    cone:        `<svg width="16" height="16" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 12 L62 12 L52 68 L28 68 Z"/></svg>`,
+    constriction:`<svg width="16" height="16" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="40" cy="10" rx="28" ry="6"/><path d="M12 10 Q12 40 27 40 Q12 40 12 70"/><path d="M68 10 Q68 40 53 40 Q68 40 68 70"/><ellipse cx="40" cy="70" rx="28" ry="6"/></svg>`,
+    parallel:    `<svg width="16" height="16" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="24" cy="14" rx="14" ry="5"/><line x1="10" y1="14" x2="10" y2="66"/><line x1="38" y1="14" x2="38" y2="66"/><ellipse cx="24" cy="66" rx="14" ry="5"/><ellipse cx="56" cy="14" rx="14" ry="5"/><line x1="42" y1="14" x2="42" y2="66"/><line x1="70" y1="14" x2="70" y2="66"/><ellipse cx="56" cy="66" rx="14" ry="5"/></svg>`,
+  };
+  const structIcons = {
+    alpha:     `<svg width="16" height="16" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="32" cy="32" r="4" fill="currentColor"/><circle cx="10" cy="10" r="2" fill="currentColor" opacity=".6"/><circle cx="54" cy="10" r="2" fill="currentColor" opacity=".6"/><circle cx="10" cy="54" r="2" fill="currentColor" opacity=".6"/><circle cx="54" cy="54" r="2" fill="currentColor" opacity=".6"/><line x1="10" y1="10" x2="32" y2="32"/><line x1="54" y1="10" x2="32" y2="32"/><line x1="10" y1="54" x2="32" y2="32"/><line x1="54" y1="54" x2="32" y2="32"/></svg>`,
+    beta:      `<svg width="16" height="16" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="32" cy="32" r="4" fill="currentColor"/><circle cx="32" cy="8" r="2" fill="currentColor" opacity=".6"/><circle cx="8" cy="44" r="2" fill="currentColor" opacity=".6"/><circle cx="56" cy="44" r="2" fill="currentColor" opacity=".6"/><line x1="32" y1="8" x2="32" y2="32"/><line x1="8" y1="44" x2="32" y2="32"/><line x1="56" y1="44" x2="32" y2="32"/></svg>`,
+    amorphous: `<svg width="16" height="16" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="14" cy="16" r="2" fill="currentColor" opacity=".7"/><circle cx="32" cy="9" r="2" fill="currentColor" opacity=".7"/><circle cx="50" cy="20" r="2" fill="currentColor" opacity=".7"/><circle cx="10" cy="36" r="2" fill="currentColor" opacity=".7"/><circle cx="26" cy="30" r="2" fill="currentColor" opacity=".7"/><circle cx="46" cy="26" r="2" fill="currentColor" opacity=".7"/><circle cx="54" cy="42" r="2" fill="currentColor" opacity=".7"/><circle cx="18" cy="52" r="2" fill="currentColor" opacity=".7"/><circle cx="38" cy="46" r="2" fill="currentColor" opacity=".7"/><line x1="14" y1="16" x2="32" y2="9"/><line x1="32" y1="9" x2="50" y2="20"/><line x1="14" y1="16" x2="26" y2="30"/><line x1="26" y1="30" x2="46" y2="26"/><line x1="46" y1="26" x2="50" y2="20"/><line x1="26" y1="30" x2="10" y2="36"/><line x1="10" y1="36" x2="18" y2="52"/><line x1="26" y1="30" x2="38" y2="46"/><line x1="38" y1="46" x2="54" y2="42"/></svg>`,
+  };
+
+  const row = (lbl, val) =>
+    `<div class="sum-row"><span class="sum-lbl">${lbl}</span><span class="sum-val">${val}</span></div>`;
+
+  // Shape-specific geometry rows
+  let geomRows;
+  if (S.shape === 'bottleneck') {
+    const wl = Math.max(0, (S.dims[2] - 2 * S.coneLength - S.neckLength) / 2);
+    geomRows = `
+      ${row('Wide ⌀', `${dimVal.d1} nm`)}
+      ${row('Wide L', `${wl.toFixed(2)} nm`)}
+      ${row('Cone L', `${S.coneLength} nm`)}
+      ${row('Neck ⌀', `${dimVal.d2} nm`)}
+      ${row('Neck L', `${S.neckLength} nm`)}`;
+  } else if (S.shape === 'cone') {
+    geomRows = `${row('Entry ⌀', `${dimVal.d1} nm`)}${row('Exit ⌀', `${dimVal.d2} nm`)}`;
+  } else if (S.shape === 'constriction') {
+    geomRows = `${row('Outer ⌀', `${dimVal.d1} nm`)}${row('Waist ⌀', `${dimVal.d2} nm`)}`;
+  } else if (S.shape === 'parallel') {
+    geomRows = `${row('Channel ⌀', `${dimVal.d1} nm`)}${row('Separation', `${dimVal.d2} nm`)}`;
+  } else {
+    geomRows = row('Diameter', `${dimVal.d1} nm`);
+  }
+
+  // Attachment rows with colored surface-type dots
+  const surfDot = color => `<svg width="7" height="7" viewBox="0 0 8 8" style="flex-shrink:0;margin-top:1px"><circle cx="4" cy="4" r="3.5" fill="${color}" opacity=".9"/></svg>`;
+  const attRows = S.attachments.length === 0
+    ? `<div class="sum-row"><span class="sum-lbl">None</span><span class="sum-val" style="color:#637a96">–</span></div>`
+    : S.attachments.map(a => {
+        const label = a.mol_name || 'Custom';
+        const short = a.mol_short ? ` [${a.mol_short}]` : '';
+        const surfStr = a.is_special ? `Catalyst` : ({ in: 'Interior', ex: 'Exterior' }[a.surface] || a.surface);
+        const dotColor = a.is_special ? '#FFA726' : (a.surface === 'ex' ? '#26C6DA' : '#42A5F5');
+        const amtStr  = a.is_special
+          ? `${a.amount} pos.`
+          : `${a.amount}${a.inp==='molar' ? ' µmol/m²' : a.inp==='percent' ? '%' : ''}`;
+        return `<div style="display:grid;grid-template-columns:auto 1fr;gap:4px 6px;padding:4px 0;border-bottom:1px solid #131c2c;font-size:11px">
+          <span style="grid-row:1/3;padding-top:2px">${surfDot(dotColor)}</span>
+          <span style="font-weight:600;color:#90CAF9">${label}<span style="color:#637a96;font-weight:400">${short}</span></span>
+          <span style="color:#637a96">${amtStr} · ${surfStr} · Mount&nbsp;${a.mount} · Axis&nbsp;[${a.axis[0]},${a.axis[1]}]</span>
+        </div>`;
+      }).join('');
+
+  document.getElementById('summary-grid').innerHTML = `
+    <div class="sum-section">
+      <div class="sum-hdr">${structIcons[S.structure] || ''} Crystal</div>
+      ${row('Structure', structLabel)}
+      ${row('Direction', S.direction.toUpperCase() + '-axis')}
+      ${S.amorphousDegree > 0 ? row('Disorder', Math.round(S.amorphousDegree * 100) + '%') : ''}
+    </div>
+    <div class="sum-section">
+      <div class="sum-hdr">${shapeIcons[S.shape] || ''} Geometry</div>
+      ${row('Shape', shapeLabel)}
+      ${geomRows}
+      ${row('Block', `${S.dims[0]} × ${S.dims[1]} × ${S.dims[2]} nm`)}
+      ${S.reservoir > 0 ? row('Reservoir', `${S.reservoir} nm`) : ''}
+    </div>
+    <div class="sum-section">
+      <div class="sum-hdr">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
+        Surface
+      </div>
+      ${row('Hydroxyl in', S.hydroIn > 0 ? `${S.hydroIn} µmol/m²` : '–')}
+      ${row('Hydroxyl ex', S.hydroEx > 0 ? `${S.hydroEx} µmol/m²` : '–')}
+    </div>
+    <div class="sum-section">
+      <div class="sum-hdr">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        Attachments
+      </div>
+      ${attRows}
+    </div>
+  `;
 
   document.getElementById('gen-idle').classList.remove('hidden');
   document.getElementById('gen-progress').classList.add('hidden');
@@ -262,11 +485,16 @@ window.startGenerate = function() {
     shape: S.shape,
     diameter: diamVal.d1,
     diameter_2: diamVal.d2,
+    neck_length: S.neckLength,
+    cone_length: S.coneLength,
     reservoir: S.reservoir,
     hydro_in: S.hydroIn,
     hydro_ex: S.hydroEx,
+    amorphous_degree: S.amorphousDegree,
     attachments: S.attachments.map(a => ({
       mol_type: a.mol_type,
+      mol_name: a.mol_name || '',
+      mol_short: a.mol_short || '',
       length: a.length,
       pos_k: a.pos_k,
       atoms: a.atoms,
@@ -275,6 +503,8 @@ window.startGenerate = function() {
       amount: a.amount,
       inp: a.inp,
       surface: a.surface,
+      is_special: a.is_special,
+      symmetry: a.symmetry,
     })),
   };
 
@@ -293,15 +523,39 @@ window.startGenerate = function() {
 };
 
 function getShapeDiameter() {
-  const map = { cylinder: 'diam-cyl', slit: 'diam-slit', sphere: 'diam-sph' };
-  if (S.shape === 'cone') {
+  const s = S.shape;
+  if (s === 'cone') {
     return {
-      d1: parseFloat(document.getElementById('diam-cone1').value) || 2,
+      d1: parseFloat(document.getElementById('diam-cone1').value) || 3,
       d2: parseFloat(document.getElementById('diam-cone2').value) || 1,
     };
   }
-  const v = parseFloat(document.getElementById(map[S.shape] || 'diam-cyl').value) || 2;
-  return { d1: v, d2: 1 };
+  if (s === 'constriction') {
+    return {
+      d1: parseFloat(document.getElementById('diam-cstr1').value) || 3,
+      d2: parseFloat(document.getElementById('diam-cstr2').value) || 1.5,
+    };
+  }
+  if (s === 'bottleneck') {
+    S.neckLength = parseFloat(document.getElementById('diam-btn-neckl')?.value) || 2;
+    S.coneLength = parseFloat(document.getElementById('diam-btn-conel')?.value) || 1;
+    const wide_l = Math.max(0, (S.dims[2] - 2 * S.coneLength - S.neckLength) / 2);
+    const autoEl = document.getElementById('diam-btn-widel-auto');
+    if (autoEl) autoEl.value = wide_l.toFixed(2);
+    return {
+      d1: parseFloat(document.getElementById('diam-btn-wide').value) || 6,
+      d2: parseFloat(document.getElementById('diam-btn-neck').value) || 2,
+    };
+  }
+  if (s === 'parallel') {
+    return {
+      d1: parseFloat(document.getElementById('diam-par').value) || 1.5,
+      d2: parseFloat(document.getElementById('diam-par-sep').value) || 2,
+    };
+  }
+  const map = { cylinder: 'diam-cyl', slit: 'diam-slit' };
+  const v = parseFloat(document.getElementById(map[s] || 'diam-cyl').value) || 6;
+  return { d1: v, d2: 2 };
 }
 
 function pollJob() {
@@ -309,10 +563,12 @@ function pollJob() {
     .then(r => r.json())
     .then(job => {
       const pct = job.progress || 0;
+      const amorph = S.amorphousDegree > 0;
       const msgs = {
         queued:  'Queued…',
-        running: pct < 25 ? 'Building crystal structure…'
-                 : pct < 45 ? 'Adding pore shape…'
+        running: pct < 8  ? 'Building crystal structure…'
+                 : (amorph && pct < 35) ? `Displacing atoms… (${pct}%)`
+                 : pct < 45 ? 'Carving pore shape…'
                  : pct < 65 ? 'Preparing surface…'
                  : pct < 82 ? 'Attaching molecules…'
                  : 'Finalizing…',
@@ -341,13 +597,12 @@ function showResults(job) {
   const rows = job.table || [];
   _saveTableRows(rows);
   if (rows.length > 0) {
-    const cols  = Object.keys(rows[0]);                 // ["Property", "Interior", "Exterior"]
-    const vCols = cols.slice(1);                        // value columns
+    const cols  = Object.keys(rows[0]);
+    const vCols = cols.slice(1);
 
     const isSection = r => vCols.every(c => (r[c] ?? '').toString().trim() === '');
     const isSub     = r => (r[cols[0]] ?? '').startsWith('    ');
 
-    // Format a unit string embedded in parentheses at end of property name
     const fmtProp = raw => {
       const s = raw.trimStart();
       const m = s.match(/^(.*?)\s*(\([^)]+\))\s*$/);
@@ -385,11 +640,12 @@ function showResults(job) {
   }
   document.getElementById('download-btn').href = `/api/download/${S.jobId}`;
   document.getElementById('download-excel-btn').href = `/api/download/${S.jobId}/excel`;
+  document.getElementById('download-script-btn').href = `/api/jobs/${S.jobId}/script`;
 }
 
 // ── Table export helpers ──────────────────────────────────────────────────────
 
-let _tableRows = [];   // saved for export
+let _tableRows = [];
 
 function _saveTableRows(rows) { _tableRows = rows; }
 
@@ -473,25 +729,19 @@ function showGenError(msg) {
 
 let editorAttId    = null;
 let viewer3d       = null;
-let pickMode       = null;   // 'mount' | 'axis0' | 'axis1' | null
-let _currentAtoms  = [];     // last-rendered atom array (for arrow / GRO export)
+let pickMode       = null;
+let _currentAtoms  = [];
 
-const _debouncedPreview = debounce(_triggerPreview, 280);
+const _debouncedPreview = debounce(() => previewMolecule(), 280);
 
-// Live-update: atom table changes; auto-switch to custom if a preset was active
+// Live-update atom table → re-preview + mark as modified
 document.getElementById('atom-tbody').addEventListener('input', () => {
-  const activeBtn = document.querySelector('.preset-btn.active');
-  if (activeBtn && activeBtn.dataset.preset !== 'custom') {
-    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-    document.querySelector('.preset-btn[data-preset="custom"]').classList.add('active');
-    document.getElementById('preset-params').classList.add('hidden');
+  const lbl = document.getElementById('editor-mol-label');
+  if (lbl && !lbl.textContent.includes('(modified)')) {
+    lbl.textContent = lbl.textContent + ' (modified)';
   }
   _debouncedPreview();
 });
-
-// Live-update: preset param changes
-document.getElementById('pp-length').addEventListener('input', _debouncedPreview);
-document.getElementById('pp-pos').addEventListener('input',    _debouncedPreview);
 
 // Mount / axis changes → re-highlight + arrow + bracket
 document.getElementById('ed-mount').addEventListener('input',  _onAxisInput);
@@ -507,32 +757,19 @@ function _onAxisInput() {
   }
 }
 
-function _triggerPreview() {
-  const activeBtn = document.querySelector('.preset-btn.active');
-  const preset    = activeBtn?.dataset.preset;
-  if (preset && preset !== 'custom') {
-    loadPresetAtoms(preset);
-  } else {
-    previewMolecule();
-  }
-}
-
 function openEditor(att) {
   editorAttId = att.id;
   document.getElementById('editor-mol-label').textContent =
-    `— Attachment #${att.id} (${att.mol_type})`;
+    `— ${att.mol_name || 'Custom'} (#${att.id})`;
 
-  const atoms = att.atoms.length > 0 ? att.atoms : defaultAtoms(att.mol_type);
+  const atoms = att.atoms.length > 0
+    ? att.atoms
+    : [{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null }];
   setAtomTable(atoms);
 
   document.getElementById('ed-mount').value = att.mount;
   document.getElementById('ed-axis0').value = att.axis[0];
   document.getElementById('ed-axis1').value = att.axis[1];
-
-  document.querySelectorAll('.preset-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.preset === att.mol_type);
-  });
-  syncPresetParamsUI(att.mol_type, att.length, att.pos_k);
   setPickMode(null);
   updateAxisDisplay();
 
@@ -540,18 +777,11 @@ function openEditor(att) {
   card.classList.add('visible');
   card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-  // Give the browser one frame to paint the card, then init viewer + preview
   setTimeout(() => {
     initViewerIfNeeded();
     if (viewer3d) viewer3d.resize();
-    _triggerPreview();
+    previewMolecule();
   }, 60);
-}
-
-function defaultAtoms(mol_type) {
-  if (mol_type === 'custom')
-    return [{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null }];
-  return [];
 }
 
 window.closeEditor = function() {
@@ -562,14 +792,8 @@ window.closeEditor = function() {
 window.saveEditor = function() {
   const att = S.attachments.find(a => a.id === editorAttId);
   if (att) {
-    const activeBtn = document.querySelector('.preset-btn.active');
-    const preset    = activeBtn?.dataset.preset || att.mol_type;
-    att.mol_type    = preset;
-    if (['alkane','alcohol','ketone'].includes(preset)) {
-      att.length = parseInt(document.getElementById('pp-length').value) || 4;
-      if (preset === 'ketone') att.pos_k = parseInt(document.getElementById('pp-pos').value) || 2;
-    }
-    att.atoms  = preset === 'custom' ? readAtomTable() : [];
+    att.mol_type = 'custom';
+    att.atoms  = readAtomTable();
     att.mount  = parseInt(document.getElementById('ed-mount').value) || 0;
     att.axis   = [
       parseInt(document.getElementById('ed-axis0').value) || 0,
@@ -578,70 +802,6 @@ window.saveEditor = function() {
   }
   closeEditor();
   renderAttachments();
-};
-
-// ── Preset buttons ────────────────────────────────────────────────────────────
-
-document.querySelectorAll('.preset-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const preset = btn.dataset.preset;
-    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    syncPresetParamsUI(preset, 4, 2);
-    if (preset !== 'custom') {
-      loadPresetAtoms(preset);
-    }
-  });
-});
-
-function syncPresetParamsUI(preset, length, pos_k) {
-  const pp    = document.getElementById('preset-params');
-  const ppLen = document.getElementById('pp-length-wrap');
-  const ppPos = document.getElementById('pp-pos-wrap');
-  if (['alkane','alcohol','ketone'].includes(preset)) {
-    pp.classList.remove('hidden');
-    ppLen.classList.remove('hidden');
-    document.getElementById('pp-length').value = length || 4;
-    ppPos.classList.toggle('hidden', preset !== 'ketone');
-    if (preset === 'ketone') document.getElementById('pp-pos').value = pos_k || 2;
-  } else {
-    pp.classList.add('hidden');
-  }
-}
-
-window.loadPresetAtoms = function(preset) {
-  const activeBtn = document.querySelector('.preset-btn.active');
-  const name   = preset || (activeBtn ? activeBtn.dataset.preset : 'tms');
-  const length = parseInt(document.getElementById('pp-length').value) || 4;
-  const pos    = parseInt(document.getElementById('pp-pos').value) || 2;
-
-  if (name === 'custom') {
-    setAtomTable([{ type: 'Si', bond_to: null, pos: [0, 0, 0], r: null, theta: null, phi: null }]);
-    return;
-  }
-
-  fetch(`/api/molecule/template?name=${name}&length=${length}&pos=${pos}`)
-    .then(r => r.json())
-    .then(data => {
-      showCanvasStatus(`${name} · ${data.atoms.length} atoms`);
-
-      // Populate atom table using internal coordinates returned by API
-      const tableAtoms = data.atoms.map((a, i) => {
-        const ic = data.internal?.[i];
-        return {
-          type:    a.type,
-          bond_to: ic?.bond_to ?? null,
-          pos:     ic?.bond_to == null ? [0, 0, 0] : null,
-          r:       ic?.r    ?? null,
-          theta:   ic?.theta ?? 0,
-          phi:     ic?.phi   ?? 0,
-        };
-      });
-
-      setAtomTable(tableAtoms);
-      renderMolecule(data.atoms, data.bonds);
-    })
-    .catch(() => showCanvasStatus('Error loading preset'));
 };
 
 // ── GRO file upload ───────────────────────────────────────────────────────────
@@ -656,14 +816,10 @@ window.loadGroFile = function(input) {
     .then(data => {
       setAtomTable(data.atoms);
       showCanvasStatus(`Loaded ${file.name} · ${data.atoms.length} atoms`);
-      // Switch to custom preset
-      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-      document.querySelector('.preset-btn[data-preset="custom"]').classList.add('active');
-      document.getElementById('preset-params').classList.add('hidden');
       previewMolecule();
     })
     .catch(err => showCanvasStatus(`Error: ${err.message}`));
-  input.value = '';  // allow re-upload of same file
+  input.value = '';
 };
 
 // ── GRO file download ─────────────────────────────────────────────────────────
@@ -672,13 +828,9 @@ window.downloadMoleculeGro = function() {
   const att = S.attachments.find(a => a.id === editorAttId);
   if (!att) return;
 
-  const activeBtn = document.querySelector('.preset-btn.active');
-  const preset    = activeBtn?.dataset.preset || att.mol_type;
-  const payload   = {
-    mol_type: preset,
-    length:   parseInt(document.getElementById('pp-length').value) || 4,
-    pos_k:    parseInt(document.getElementById('pp-pos').value) || 2,
-    atoms:    preset === 'custom' ? readAtomTable() : [],
+  const payload = {
+    mol_type: 'custom',
+    atoms:    readAtomTable(),
     mount: 0, axis: [0,1], amount: 100, inp: 'num', surface: 'in',
   };
 
@@ -702,12 +854,6 @@ window.downloadMoleculeGro = function() {
 // ── Atom table ────────────────────────────────────────────────────────────────
 
 window.addAtomRow = function() {
-  const activeBtn = document.querySelector('.preset-btn.active');
-  if (activeBtn && activeBtn.dataset.preset !== 'custom') {
-    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-    document.querySelector('.preset-btn[data-preset="custom"]').classList.add('active');
-    document.getElementById('preset-params').classList.add('hidden');
-  }
   const tbody = document.getElementById('atom-tbody');
   const idx   = tbody.rows.length;
   appendAtomRow({ type: 'C', bond_to: Math.max(0, idx-1), pos: null, r: 0.1530, theta: 30.0, phi: 0.0 }, idx);
@@ -715,12 +861,6 @@ window.addAtomRow = function() {
 };
 
 window.deleteAtomRow = function(btn) {
-  const activeBtn = document.querySelector('.preset-btn.active');
-  if (activeBtn && activeBtn.dataset.preset !== 'custom') {
-    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-    document.querySelector('.preset-btn[data-preset="custom"]').classList.add('active');
-    document.getElementById('preset-params').classList.add('hidden');
-  }
   btn.closest('tr').remove();
   renumberAtomTable();
   _debouncedPreview();
@@ -775,13 +915,9 @@ function readAtomTable() {
   return atoms;
 }
 
-// ── Molecule preview (manual trigger) ────────────────────────────────────────
+// ── Molecule preview ──────────────────────────────────────────────────────────
 
 window.previewMolecule = function() {
-  const activeBtn = document.querySelector('.preset-btn.active');
-  const preset    = activeBtn?.dataset.preset;
-  if (preset && preset !== 'custom') { loadPresetAtoms(preset); return; }
-
   const atoms = readAtomTable();
   if (atoms.length === 0) return;
 
@@ -829,7 +965,6 @@ function renderMolecule(atoms, bonds) {
   viewer3d.clear();
   if (atoms.length === 0) { viewer3d.render(); return; }
 
-  // Build XYZ string — backend already gives positions in Å (×10 from nm)
   const lines = [`${atoms.length}`, 'mol'];
   atoms.forEach(a => lines.push(`${a.type}  ${a.pos[0].toFixed(4)}  ${a.pos[1].toFixed(4)}  ${a.pos[2].toFixed(4)}`));
   viewer3d.addModel(lines.join('\n'), 'xyz');
@@ -852,6 +987,7 @@ function renderMolecule(atoms, bonds) {
 
   viewer3d.zoomTo();
   viewer3d.render();
+  setTimeout(function() { if (viewer3d) { viewer3d.zoomTo(); viewer3d.render(); } }, 80);
 }
 
 function _applyStyles() {
@@ -889,14 +1025,12 @@ function _drawAxisArrow() {
   const a0 = _currentAtoms[axis0];
   const a1 = _currentAtoms[axis1];
 
-  // Unit vector along axis direction (positions are in Å)
   const dx = a1.pos[0] - a0.pos[0];
   const dy = a1.pos[1] - a0.pos[1];
   const dz = a1.pos[2] - a0.pos[2];
   const len = Math.sqrt(dx*dx + dy*dy + dz*dz) || 1;
   const nx = dx / len, ny = dy / len, nz = dz / len;
 
-  // Extend 4 Å beyond a1 to show the attachment direction clearly
   const EXTEND = 4.0;
   viewer3d.addArrow({
     start:       { x: a0.pos[0], y: a0.pos[1], z: a0.pos[2] },
@@ -928,3 +1062,54 @@ function setPickMode(mode) {
   const hint = document.querySelector('.canvas-hint');
   if (hint) { hint.textContent = 'Scroll · Drag · Click atom to pick'; hint.classList.remove('pick-active'); }
 }
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', () => {
+  _initTooltips();
+
+  // ── Topology library ────────────────────────────────────────────────────────
+  fetch('/api/library')
+    .then(r => r.json())
+    .then(data => {
+      if (!data.available || !data.molecules.length) return;
+      S.library = data.molecules;
+
+      // Populate attachment library picker
+      const attSel = document.getElementById('att-lib-select');
+      if (attSel) _populateLibSelect(attSel, 'Add from library…');
+
+      // Populate editor library select
+      const edSel = document.getElementById('lib-select');
+      if (edSel) _populateLibSelect(edSel, 'Switch molecule…');
+    })
+    .catch(err => console.error('Library fetch failed:', err));
+
+  // Editor library select: load molecule into current editor session
+  const edSel = document.getElementById('lib-select');
+  if (edSel) {
+    edSel.addEventListener('change', function() {
+      const id = this.value;
+      if (!id) return;
+      this.value = '';
+      const entry = S.library.find(m => m.id === id);
+      fetch('/api/library/load?id=' + encodeURIComponent(id))
+        .then(r => r.json())
+        .then(data => {
+          const molName = entry ? entry.name : data.name;
+          setAtomTable(data.atoms);
+          showCanvasStatus(molName + ' · ' + data.atoms.length + ' atoms');
+          previewMolecule();
+          // Update attachment name and short name
+          const att = S.attachments.find(a => a.id === editorAttId);
+          if (att) {
+            att.mol_name  = molName;
+            att.mol_short = _shortFromName(molName);
+            document.getElementById('editor-mol-label').textContent =
+              `— ${molName} (#${att.id})`;
+          }
+        })
+        .catch(err => showCanvasStatus('Error: ' + err.message));
+    });
+  }
+});

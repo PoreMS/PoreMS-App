@@ -91,10 +91,23 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 @keyframes pg-pulse { 0%,100%{opacity:1} 50%{opacity:.55} }
 
 /* ── Summary ──────────────────────────────────────────────────────────────── */
-.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 400px) { .summary-grid { grid-template-columns: 1fr; } }
-.summary-item dt { font-size: 10px; color: #637a96; text-transform: uppercase; letter-spacing: .5px; }
-.summary-item dd { font-size: 14px; font-weight: 600; color: #cdd9e8; margin: 0; }
+#summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 500px) { #summary-grid { grid-template-columns: 1fr; } }
+.sum-section { background: rgba(144,202,249,.03); border: 1px solid #1e2d47; border-radius: 8px; padding: 10px 12px; }
+.sum-hdr { display: flex; align-items: center; gap: 7px; color: #90CAF9; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #1e2d47; }
+.sum-hdr svg { opacity: .8; }
+.sum-row { display: grid; grid-template-columns: max-content 1fr; gap: 8px; align-items: baseline; padding: 2px 0; }
+.sum-lbl { color: #637a96; font-size: 11px; white-space: nowrap; }
+.sum-lbl::after { content: ':'; }
+.sum-val { color: #cdd9e8; font-size: 12px; font-weight: 500; }
+.sum-att-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 11px; }
+.sum-att-badge { background: var(--blue-dim); border: 1px solid #1976D2; color: #90CAF9; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.dim-warn { display: none; background: rgba(255,179,0,.08); border: 1px solid rgba(255,179,0,.3); color: #FFB300; border-radius: 6px; padding: 6px 10px; font-size: 12px; margin-top: 8px; }
+.dim-warn.show { display: flex; align-items: center; gap: 6px; }
+/* disorder slider */
+#disorder-slider { accent-color: #1976D2; height: 4px; }
+/* Bootstrap tooltip tweak */
+.tooltip .tooltip-inner { font-size: 11px; max-width: 240px; text-align: left; }
 
 /* ── Results table ────────────────────────────────────────────────────────── */
 .tbl-results { border-collapse: collapse; width: 100%; font-size: 12.5px; }
@@ -115,17 +128,17 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 #editor-card.visible { display: block; }
 .editor-header { padding: 10px 14px; border-bottom: 1px solid #1e2d47; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .editor-header-left { display: flex; align-items: center; gap: 10px; }
-.editor-body { display: flex; overflow: hidden; min-height: 420px; }
+.editor-body { display: flex; overflow: hidden; height: clamp(420px, 62vh, 700px); }
 .editor-left {
   width: 440px; flex-shrink: 0;
   display: flex; flex-direction: column;
   border-right: 1px solid #1e2d47; overflow: hidden;
 }
 @media (max-width: 820px) {
-  .editor-body { flex-direction: column; min-height: 0; }
-  .editor-left { width: 100%; border-right: none; border-bottom: 1px solid #1e2d47; max-height: 55vh; overflow-y: auto; }
+  .editor-body { flex-direction: column; height: auto; min-height: 0; }
+  .editor-left { width: 100%; border-right: none; border-bottom: 1px solid #1e2d47; max-height: 40vh; overflow-y: auto; }
 }
-.editor-right { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 420px; }
+.editor-right { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .editor-presets { padding: 8px 14px; border-bottom: 1px solid #1e2d47; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .preset-btn { padding: 3px 9px; font-size: 11px; font-weight: 600; border: 1px solid #1e2d47; border-radius: 4px; background: transparent; color: #637a96; cursor: pointer; transition: all .18s; }
 .preset-btn:hover  { border-color: #1976D2; color: #90CAF9; }
@@ -194,23 +207,19 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
   <div class="steps mb-4">
     <div class="step-item active" id="si-1">
       <div class="step-dot">1</div>
-      <div class="step-label">Structure</div>
+      <div class="step-label">Structure &amp; Shape</div>
     </div>
     <div class="step-item" id="si-2">
       <div class="step-dot">2</div>
-      <div class="step-label">Shape</div>
+      <div class="step-label">Molecules</div>
     </div>
     <div class="step-item" id="si-3">
       <div class="step-dot">3</div>
-      <div class="step-label">Molecules</div>
-    </div>
-    <div class="step-item" id="si-4">
-      <div class="step-dot">4</div>
       <div class="step-label">Generate</div>
     </div>
   </div>
 
-  <!-- ─── Step 1: Crystal Structure ──────────────────────────────────────── -->
+  <!-- ─── Step 1: Structure & Shape ──────────────────────────────────────── -->
   <div class="step-section active" id="step-1">
 
     <div class="card mb-3">
@@ -218,7 +227,9 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
         <div class="sec-title">Crystal Structure</div>
         <div class="row g-2" id="structure-grid">
           <div class="col-6">
-            <div class="sel-card selected" data-val="alpha">
+            <div class="sel-card" data-val="alpha"
+                 data-bs-toggle="tooltip" data-bs-placement="top"
+                 title="α-Cristobalite: tetragonal SiO₂ polymorph. Lower density than β. Common starting structure for functionalized silica models.">
               <svg width="56" height="56" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
                 <circle cx="32" cy="32" r="4" fill="currentColor" opacity=".9"/>
                 <circle cx="10" cy="10" r="2.5" fill="currentColor" opacity=".7"/>
@@ -239,7 +250,9 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
             </div>
           </div>
           <div class="col-6">
-            <div class="sel-card" data-val="beta">
+            <div class="sel-card selected" data-val="beta"
+                 data-bs-toggle="tooltip" data-bs-placement="top"
+                 title="β-Cristobalite: cubic SiO₂ polymorph. Widely used in MD simulation studies of silica pores. Default choice.">
               <svg width="56" height="56" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
                 <circle cx="32" cy="32" r="4" fill="currentColor" opacity=".9"/>
                 <circle cx="32" cy="8"  r="2.5" fill="currentColor" opacity=".7"/>
@@ -260,24 +273,20 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
             </div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <div class="card mb-3">
-      <div class="card-body p-2 p-sm-3">
-        <div class="sec-title">Unit Cell Dimensions (nm)</div>
-        <div class="row g-2">
-          <div class="col-4">
-            <label class="form-label small text-secondary mb-1">X</label>
-            <input type="number" class="form-control form-control-sm" id="dim-x" value="4" step="0.5" min="1">
+        <div class="mt-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label small text-secondary mb-0"
+                   data-bs-toggle="tooltip" data-bs-placement="top"
+                   title="Structural disorder: iteratively displaces atoms by a random amount (spring-constrained). 0 = perfect crystal. Higher values simulate glass-like disorder while keeping bond lengths valid.">
+              Structural Disorder
+            </label>
+            <span class="small fw-semibold" id="disorder-label" style="color:#90CAF9;min-width:36px;text-align:right">0%</span>
           </div>
-          <div class="col-4">
-            <label class="form-label small text-secondary mb-1">Y</label>
-            <input type="number" class="form-control form-control-sm" id="dim-y" value="4" step="0.5" min="1">
-          </div>
-          <div class="col-4">
-            <label class="form-label small text-secondary mb-1">Z</label>
-            <input type="number" class="form-control form-control-sm" id="dim-z" value="4" step="0.5" min="1">
+          <div class="d-flex align-items-center gap-2">
+            <span class="small text-secondary" style="font-size:10px;white-space:nowrap">Crystal</span>
+            <input type="range" class="form-range flex-grow-1" id="disorder-slider" min="0" max="100" step="5" value="0">
+            <span class="small text-secondary" style="font-size:10px;white-space:nowrap">Amorphous</span>
           </div>
         </div>
       </div>
@@ -287,81 +296,122 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
       <div class="card-body p-2 p-sm-3">
         <div class="sec-title">Channel Direction</div>
         <div class="seg-control" id="direction-ctrl">
-          <button class="seg-btn" data-val="x">x</button>
-          <button class="seg-btn" data-val="y">y</button>
-          <button class="seg-btn active" data-val="z">z</button>
+          <button class="seg-btn" data-val="x"
+                  data-bs-toggle="tooltip" data-bs-placement="bottom"
+                  title="Pore channel runs along the X-axis.">x</button>
+          <button class="seg-btn" data-val="y"
+                  data-bs-toggle="tooltip" data-bs-placement="bottom"
+                  title="Pore channel runs along the Y-axis.">y</button>
+          <button class="seg-btn active" data-val="z"
+                  data-bs-toggle="tooltip" data-bs-placement="bottom"
+                  title="Pore channel runs along the Z-axis. Conventional choice for membrane simulations.">z</button>
         </div>
       </div>
     </div>
 
-    <div class="nav-row">
-      <div></div>
-      <div class="right">
-        <button class="btn btn-primary d-flex align-items-center gap-2" onclick="goStep(2)">
-          Shape &amp; Geometry
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ─── Step 2: Pore Shape ──────────────────────────────────────────────── -->
-  <div class="step-section" id="step-2">
-
     <div class="card mb-3">
       <div class="card-body p-2 p-sm-3">
         <div class="sec-title">Pore Shape</div>
-        <div class="row g-2 row-cols-2 row-cols-md-4" id="shape-grid">
+        <div class="row g-2 row-cols-2 row-cols-md-3" id="shape-grid">
 
           <div class="col">
-            <div class="sel-card selected" data-val="cylinder">
-              <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
+            <div class="sel-card selected" data-val="cylinder"
+                 data-bs-toggle="tooltip" data-bs-placement="top"
+                 title="Cylindrical pore: most common geometry in silica membrane and chromatography models.">
+              <svg width="44" height="44" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
                 <ellipse cx="40" cy="18" rx="28" ry="7"/><line x1="12" y1="18" x2="12" y2="62"/><line x1="68" y1="18" x2="68" y2="62"/><ellipse cx="40" cy="62" rx="28" ry="7"/>
                 <ellipse cx="40" cy="18" rx="13" ry="3.5" stroke-dasharray="5 3" opacity=".4"/><line x1="27" y1="18" x2="27" y2="62" stroke-dasharray="5 3" opacity=".4"/><line x1="53" y1="18" x2="53" y2="62" stroke-dasharray="5 3" opacity=".4"/><ellipse cx="40" cy="62" rx="13" ry="3.5" stroke-dasharray="5 3" opacity=".4"/>
               </svg>
               <div class="sel-card-name">Cylinder</div>
               <div class="sel-card-sub">Circular channel</div>
               <div class="shape-params">
-                <label class="form-label small text-secondary mb-1">Diameter</label>
-                <div class="input-group input-group-sm"><input type="number" class="form-control" id="diam-cyl" value="2" step="0.1" min="0.5"><span class="input-group-text">nm</span></div>
+                <label class="form-label small text-secondary mb-1"
+                       data-bs-toggle="tooltip" data-bs-placement="right"
+                       title="Inner diameter of the cylindrical channel in nm.">Diameter</label>
+                <div class="input-group input-group-sm"><input type="number" class="form-control" id="diam-cyl" value="6" step="0.1" min="0.5" oninput="onShapeParamChange()"><span class="input-group-text">nm</span></div>
               </div>
             </div>
           </div>
 
           <div class="col">
-            <div class="sel-card" data-val="slit">
-              <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
+            <div class="sel-card" data-val="slit"
+                 data-bs-toggle="tooltip" data-bs-placement="top"
+                 title="Slit pore: two parallel flat walls. Models clay minerals, graphite, or 2D-confined fluids.">
+              <svg width="44" height="44" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
                 <rect x="6" y="6" width="68" height="24" rx="3"/><rect x="6" y="50" width="68" height="24" rx="3"/>
                 <line x1="40" y1="33" x2="40" y2="49"/><polyline points="36,38 40,33 44,38"/><polyline points="36,44 40,49 44,44"/>
               </svg>
               <div class="sel-card-name">Slit</div>
               <div class="sel-card-sub">Planar channel</div>
               <div class="shape-params">
-                <label class="form-label small text-secondary mb-1">Height</label>
-                <div class="input-group input-group-sm"><input type="number" class="form-control" id="diam-slit" value="2" step="0.1" min="0.5"><span class="input-group-text">nm</span></div>
+                <label class="form-label small text-secondary mb-1"
+                       data-bs-toggle="tooltip" data-bs-placement="right"
+                       title="Distance between the two slit walls in nm.">Height</label>
+                <div class="input-group input-group-sm"><input type="number" class="form-control" id="diam-slit" value="2" step="0.1" min="0.5" oninput="onShapeParamChange()"><span class="input-group-text">nm</span></div>
               </div>
             </div>
           </div>
 
           <div class="col">
-            <div class="sel-card" data-val="sphere">
-              <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
-                <rect x="5" y="5" width="70" height="70" rx="5"/>
-                <circle cx="40" cy="40" r="22" stroke-dasharray="5 3" opacity=".6"/>
-                <ellipse cx="40" cy="40" rx="22" ry="7" stroke-dasharray="4 3" opacity=".35"/>
+            <div class="sel-card" data-val="bottleneck"
+                 data-bs-toggle="tooltip" data-bs-placement="top"
+                 title="Bottleneck channel: wide cylinder → smooth narrowing cone → narrow cylinder → expanding cone → wide cylinder. Avoids hard intersections between segments.">
+              <!-- side-view cross-section: symmetric 5-segment profile -->
+              <svg width="44" height="44" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
+                <!-- top wall profile -->
+                <polyline points="4,16 20,16 32,32 48,32 60,16 76,16" fill="none"/>
+                <!-- bottom wall profile -->
+                <polyline points="4,64 20,64 32,48 48,48 60,64 76,64" fill="none"/>
+                <!-- end ellipses (wide) -->
+                <ellipse cx="4"  cy="40" rx="2" ry="24" stroke-dasharray="4 2" opacity=".35"/>
+                <ellipse cx="76" cy="40" rx="2" ry="24" stroke-dasharray="4 2" opacity=".35"/>
+                <!-- neck ellipse (narrow) -->
+                <ellipse cx="40" cy="40" rx="2" ry="16" stroke-dasharray="4 2" opacity=".35"/>
               </svg>
-              <div class="sel-card-name">Sphere</div>
-              <div class="sel-card-sub">Spherical cavity</div>
+              <div class="sel-card-name">Bottleneck</div>
+              <div class="sel-card-sub">Smooth narrowing</div>
               <div class="shape-params">
-                <label class="form-label small text-secondary mb-1">Diameter</label>
-                <div class="input-group input-group-sm"><input type="number" class="form-control" id="diam-sph" value="2" step="0.1" min="0.5"><span class="input-group-text">nm</span></div>
+                <div class="row g-1 mb-1">
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Diameter of the wide end cylinders.">Wide ⌀ (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-btn-wide" value="6" step="0.1" min="0.5" oninput="onShapeParamChange()">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Length of each cone transition that smooths the diameter change between wide and neck.">Cone L (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-btn-conel" value="1" step="0.1" min="0.1" oninput="onShapeParamChange()">
+                  </div>
+                </div>
+                <div class="row g-1 mb-1">
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Diameter of the narrow neck cylinder.">Neck ⌀ (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-btn-neck" value="4" step="0.1" min="0.1" oninput="onShapeParamChange()">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Length of the narrow neck cylinder.">Neck L (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-btn-neckl" value="3" step="0.1" min="0.1" oninput="onShapeParamChange()">
+                  </div>
+                </div>
+                <div class="row g-1">
+                  <div class="col-12">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Length of each wide end cylinder — auto-computed to fill the remaining pore length: (Z − 2×ConeL − NeckL) / 2.">Wide L (nm, auto)</label>
+                    <input type="text" class="form-control form-control-sm" id="diam-btn-widel-auto" readonly
+                           style="background:var(--bs-secondary-bg,#e9ecef);color:var(--bs-secondary-color,#6c757d);cursor:default;">
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
           <div class="col">
-            <div class="sel-card" data-val="cone">
-              <svg width="48" height="48" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
+            <div class="sel-card" data-val="cone"
+                 data-bs-toggle="tooltip" data-bs-placement="top"
+                 title="Conical pore: tapers linearly from one end to the other. Models ion-selective nanopores.">
+              <svg width="44" height="44" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
                 <rect x="5" y="5" width="70" height="70" rx="5"/>
                 <path d="M 18 12 L 62 12 L 52 68 L 28 68 Z" stroke-dasharray="5 3" opacity=".6"/>
                 <ellipse cx="40" cy="12" rx="22" ry="5" stroke-dasharray="4 3" opacity=".4"/>
@@ -372,12 +422,81 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
               <div class="shape-params">
                 <div class="row g-1">
                   <div class="col-6">
-                    <label class="form-label small text-secondary mb-1" style="font-size:10px">Top (nm)</label>
-                    <input type="number" class="form-control form-control-sm" id="diam-cone1" value="2" step="0.1" min="0.5">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Diameter at the wide end.">Wide (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-cone1" value="3" step="0.1" min="0.5" oninput="onShapeParamChange()">
                   </div>
                   <div class="col-6">
-                    <label class="form-label small text-secondary mb-1" style="font-size:10px">Bottom (nm)</label>
-                    <input type="number" class="form-control form-control-sm" id="diam-cone2" value="1" step="0.1" min="0.1">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Diameter at the narrow end.">Narrow (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-cone2" value="1" step="0.1" min="0.1" oninput="onShapeParamChange()">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="sel-card" data-val="constriction"
+                 data-bs-toggle="tooltip" data-bs-placement="top"
+                 title="Constriction (hourglass): two mirrored cones meeting at a narrow waist. Models selectivity filters.">
+              <svg width="44" height="44" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
+                <ellipse cx="40" cy="10" rx="28" ry="6"/>
+                <path d="M 12 10 Q 12 40 27 40" stroke-dasharray="none"/>
+                <path d="M 68 10 Q 68 40 53 40" stroke-dasharray="none"/>
+                <ellipse cx="40" cy="40" rx="13" ry="4" stroke-dasharray="4 3" opacity=".5"/>
+                <path d="M 27 40 Q 12 40 12 70"/>
+                <path d="M 53 40 Q 68 40 68 70"/>
+                <ellipse cx="40" cy="70" rx="28" ry="6"/>
+              </svg>
+              <div class="sel-card-name">Constriction</div>
+              <div class="sel-card-sub">Narrow waist</div>
+              <div class="shape-params">
+                <div class="row g-1">
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Diameter at both open ends.">Outer (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-cstr1" value="3" step="0.1" min="0.5" oninput="onShapeParamChange()">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Diameter at the narrowest point in the center.">Waist (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-cstr2" value="1.5" step="0.1" min="0.5" oninput="onShapeParamChange()">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col">
+            <div class="sel-card" data-val="parallel"
+                 data-bs-toggle="tooltip" data-bs-placement="top"
+                 title="Parallel channels: two side-by-side cylindrical pores in the same block. Models multi-channel membranes.">
+              <svg width="44" height="44" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8">
+                <ellipse cx="24" cy="14" rx="16" ry="5"/>
+                <line x1="8"  y1="14" x2="8"  y2="66"/>
+                <line x1="40" y1="14" x2="40" y2="66"/>
+                <ellipse cx="24" cy="66" rx="16" ry="5"/>
+                <ellipse cx="56" cy="14" rx="16" ry="5"/>
+                <line x1="40" y1="14" x2="40" y2="66"/>
+                <line x1="72" y1="14" x2="72" y2="66"/>
+                <ellipse cx="56" cy="66" rx="16" ry="5"/>
+                <ellipse cx="24" cy="14" rx="7"  ry="2.5" stroke-dasharray="4 2" opacity=".35"/>
+                <ellipse cx="56" cy="14" rx="7"  ry="2.5" stroke-dasharray="4 2" opacity=".35"/>
+              </svg>
+              <div class="sel-card-name">Parallel</div>
+              <div class="sel-card-sub">Two channels</div>
+              <div class="shape-params">
+                <div class="row g-1">
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Inner diameter of each channel.">Diameter (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-par" value="1.5" step="0.1" min="0.5" oninput="onShapeParamChange()">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small text-secondary mb-1" style="font-size:10px"
+                           data-bs-toggle="tooltip" data-bs-placement="top" title="Center-to-center distance between the two channels.">Separation (nm)</label>
+                    <input type="number" class="form-control form-control-sm" id="diam-par-sep" value="2" step="0.1" min="0.5" oninput="onShapeParamChange()">
                   </div>
                 </div>
               </div>
@@ -385,15 +504,45 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
           </div>
 
         </div>
+        <div class="dim-warn" id="dim-warning">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span id="dim-warning-msg"></span>
+        </div>
       </div>
     </div>
 
-    <div class="card mb-3">
+    <div class="card mb-3" id="dims-card">
       <div class="card-body p-2 p-sm-3">
-        <div class="sec-title">Reservoir</div>
-        <div class="input-group input-group-sm" style="max-width:240px">
-          <input type="number" class="form-control" id="reservoir" value="0" step="0.5" min="0" placeholder="0 = no reservoir">
-          <span class="input-group-text">nm</span>
+        <div class="sec-title">Block Dimensions &amp; Reservoir</div>
+        <div class="row g-2 align-items-end">
+          <div class="col-auto">
+            <label class="form-label small text-secondary mb-1"
+                   data-bs-toggle="tooltip" data-bs-placement="top"
+                   title="Block size along X. Must be larger than the pore diameter.">X (nm)</label>
+            <input type="number" class="form-control form-control-sm" id="dim-x" value="8" step="0.5" min="1" style="width:70px" oninput="onShapeParamChange()">
+          </div>
+          <div class="col-auto">
+            <label class="form-label small text-secondary mb-1"
+                   data-bs-toggle="tooltip" data-bs-placement="top"
+                   title="Block size along Y. Must be larger than the pore diameter.">Y (nm)</label>
+            <input type="number" class="form-control form-control-sm" id="dim-y" value="8" step="0.5" min="1" style="width:70px" oninput="onShapeParamChange()">
+          </div>
+          <div class="col-auto">
+            <label class="form-label small text-secondary mb-1"
+                   data-bs-toggle="tooltip" data-bs-placement="top"
+                   title="Block size along Z (channel axis). Determines pore length.">Z (nm)</label>
+            <input type="number" class="form-control form-control-sm" id="dim-z" value="10" step="0.5" min="1" style="width:70px" oninput="onShapeParamChange()">
+          </div>
+          <div class="col-auto text-secondary" style="padding-bottom:6px;font-size:16px">+</div>
+          <div class="col">
+            <label class="form-label small text-secondary mb-1"
+                   data-bs-toggle="tooltip" data-bs-placement="top"
+                   title="Extra length added symmetrically to both ends of the block. Creates an exposed exterior surface for solvent/electrolyte. Set to 0 for a periodic infinite-pore model (no exterior surface).">Reservoir (nm, each side)</label>
+            <div class="input-group input-group-sm" style="max-width:180px">
+              <input type="number" class="form-control" id="reservoir" value="0" step="0.5" min="0" placeholder="0 = PBC">
+              <span class="input-group-text">nm</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -403,24 +552,26 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
         <div class="sec-title">Hydroxylation (μmol/m²)</div>
         <div class="row g-2">
           <div class="col-6">
-            <label class="form-label small text-secondary mb-1">Interior</label>
-            <input type="number" class="form-control form-control-sm" id="hydro-in" value="0" step="0.5" min="0">
+            <label class="form-label small text-secondary mb-1"
+                   data-bs-toggle="tooltip" data-bs-placement="top"
+                   title="Silanol (Si-OH) surface density on the pore wall. Controls hydrophilicity and available grafting sites. Typical value for fully hydroxylated silica: 4–8 μmol/m².">Interior</label>
+            <input type="number" class="form-control form-control-sm" id="hydro-in" value="4.0" step="0.5" min="0">
           </div>
           <div class="col-6">
-            <label class="form-label small text-secondary mb-1">Exterior</label>
-            <input type="number" class="form-control form-control-sm" id="hydro-ex" value="0" step="0.5" min="0">
+            <label class="form-label small text-secondary mb-1"
+                   data-bs-toggle="tooltip" data-bs-placement="top"
+                   title="Silanol density on the outer block faces. Only active when reservoir &gt; 0.">Exterior</label>
+            <input type="number" class="form-control form-control-sm" id="hydro-ex" value="4.0" step="0.5" min="0">
           </div>
         </div>
+        <div class="text-secondary mt-2" style="font-size:11px">Typical fully hydroxylated silica: 4–8 μmol/m²</div>
       </div>
     </div>
 
     <div class="nav-row">
-      <button class="btn btn-outline-secondary d-flex align-items-center gap-2" onclick="goStep(1)">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-        Back
-      </button>
+      <div></div>
       <div class="right">
-        <button class="btn btn-primary d-flex align-items-center gap-2" onclick="goStep(3)">
+        <button class="btn btn-primary d-flex align-items-center gap-2" onclick="goStep(2)">
           Surface Molecules
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </button>
@@ -428,8 +579,8 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
     </div>
   </div>
 
-  <!-- ─── Step 3: Surface Functionalization ──────────────────────────────── -->
-  <div class="step-section" id="step-3">
+  <!-- ─── Step 2: Surface Functionalization ──────────────────────────────── -->
+  <div class="step-section" id="step-2">
 
     <div class="card mb-3">
       <div class="card-body p-2 p-sm-3">
@@ -439,10 +590,13 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" style="opacity:.2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
           <p>No molecules added.<br>The pore will use hydroxylated surface only.</p>
         </div>
-        <div class="mt-3">
-          <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2" onclick="addAttachment()">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
-            Add Attachment
+        <div class="mt-3 d-flex gap-2 align-items-center flex-wrap">
+          <select id="att-lib-select" class="form-select form-select-sm" style="width:auto;max-width:240px" onchange="addFromLibrary(this)">
+            <option value="">Add from library…</option>
+          </select>
+          <button class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" onclick="addCustomAttachment()">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            Custom
           </button>
         </div>
       </div>
@@ -458,35 +612,20 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
         <div class="canvas-status" id="canvas-status"></div>
       </div>
 
-      <!-- Preset row — full width -->
+      <!-- Library / upload row — full width -->
       <div class="editor-presets">
-        <span class="text-secondary me-1" style="font-size:11px">Preset:</span>
-        <button class="preset-btn" data-preset="tms">TMS</button>
-        <button class="preset-btn" data-preset="silanol">Silanol</button>
-        <button class="preset-btn" data-preset="alkane">Alkane</button>
-        <button class="preset-btn" data-preset="alcohol">Alcohol</button>
-        <button class="preset-btn" data-preset="ketone">Ketone</button>
-        <button class="preset-btn" data-preset="custom">Custom</button>
+        <span class="text-secondary me-1" style="font-size:11px">Switch:</span>
+        <select id="lib-select" class="form-select form-select-sm" style="width:auto;max-width:200px;font-size:11px;padding:2px 24px 2px 7px;height:24px;line-height:1.2">
+          <option value="">Library…</option>
+        </select>
         <label class="upload-gro-label" title="Load atoms from a .gro file">
           ↑ .gro
           <input type="file" accept=".gro" hidden id="gro-upload-input" onchange="loadGroFile(this)">
         </label>
       </div>
 
-      <!-- Preset chain-length params — full width, shown for alkane/alcohol/ketone -->
-      <div id="preset-params" class="hidden px-3 py-2 d-flex gap-2 align-items-end" style="border-bottom:1px solid #1e2d47">
-        <div class="field" id="pp-length-wrap">
-          <label>Length (n)</label>
-          <input type="number" class="form-control form-control-sm" id="pp-length" value="4" min="1" max="20" style="width:70px">
-        </div>
-        <div class="field hidden" id="pp-pos-wrap">
-          <label>Keto pos</label>
-          <input type="number" class="form-control form-control-sm" id="pp-pos" value="2" min="1" max="20" style="width:60px">
-        </div>
-        <button class="btn btn-outline-secondary btn-sm" onclick="loadPresetAtoms()">Reload</button>
-      </div>
 
-      <!-- Main two-column body: atom table | 3D viewer -->
+<!-- Main two-column body: atom table | 3D viewer -->
       <div class="editor-body">
         <!-- Left: atom table only -->
         <div class="editor-left">
@@ -565,12 +704,12 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
     </div><!-- #editor-card -->
 
     <div class="nav-row">
-      <button class="btn btn-outline-secondary d-flex align-items-center gap-2" onclick="goStep(2)">
+      <button class="btn btn-outline-secondary d-flex align-items-center gap-2" onclick="goStep(1)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
         Back
       </button>
       <div class="right">
-        <button class="btn btn-primary d-flex align-items-center gap-2" onclick="goStep(4)">
+        <button class="btn btn-primary d-flex align-items-center gap-2" onclick="goStep(3)">
           Review &amp; Generate
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </button>
@@ -578,13 +717,13 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
     </div>
   </div>
 
-  <!-- ─── Step 4: Generate ────────────────────────────────────────────────── -->
-  <div class="step-section" id="step-4">
+  <!-- ─── Step 3: Generate ────────────────────────────────────────────────── -->
+  <div class="step-section" id="step-3">
 
     <div class="card mb-3">
       <div class="card-body p-2 p-sm-3">
         <div class="sec-title">Configuration Summary</div>
-        <div class="summary-grid" id="summary-grid"></div>
+        <div id="summary-grid"></div>
       </div>
     </div>
 
@@ -631,6 +770,10 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
               LaTeX
             </button>
+            <a class="btn btn-ghost d-inline-flex align-items-center gap-2" id="download-script-btn" href="#" download="generate_pore.py">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              Python script
+            </a>
           </div>
         </div>
 
@@ -639,7 +782,7 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
     </div>
 
     <div class="nav-row">
-      <button class="btn btn-outline-secondary d-flex align-items-center gap-2" onclick="goStep(3)">
+      <button class="btn btn-outline-secondary d-flex align-items-center gap-2" onclick="goStep(2)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
         Back
       </button>
@@ -652,6 +795,6 @@ input:focus,select:focus,.form-control:focus,.form-select:focus { border-color: 
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://3dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
-<script defer src="/static/app.js"></script>
+<script defer src="/static/app.js?v=9"></script>
 </body>
 </html>

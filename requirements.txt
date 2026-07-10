@@ -1,3 +1,6 @@
 fastapi[standard]>=0.115
+uvicorn[standard]>=0.30
 porems @ git+https://github.com/PoreMS/PoreMS.git@optimization
-pandas
+numpy>=1.24
+pandas>=2.0
+openpyxl>=3.1

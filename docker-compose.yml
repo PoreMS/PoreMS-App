@@ -5,4 +5,15 @@ services:
       - "8000:8000"
     volumes:
       - ./temp:/app/temp
+      # Optional: mount your topology library (Surface, Cyclodextrin, Catalyst folders)
+      # - /path/to/topologies:/topologies
+    environment:
+      # Set to the path inside the container where topologies are mounted above
+      - TOPOLOGIES_PATH=/topologies
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
